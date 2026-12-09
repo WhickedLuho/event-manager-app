@@ -1,0 +1,24 @@
+# Secrets
+.env
+backend/.env
+
+# Dependencies and builds
+backend/vendor/
+frontend/node_modules/
+frontend/dist/
+frontend/coverage/
+
+# Database backups: dumps are not encrypted (TDE does not cover them); local use only
+backups/*
+!backups/.gitkeep
+
+# Logs and local data
+*.log
+docker/data/
+
+# IDE / OS
+.idea/
+.vscode/*
+!.vscode/extensions.json
+.DS_Store
+Thumbs.db

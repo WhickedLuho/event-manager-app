@@ -1,0 +1,82 @@
+# Event Management System
+
+I am building this interview project with a Laravel REST API and a separate Vue frontend. The goal is to manage each user's own events and provide an AI helpdesk with human handoff.
+
+**Work in progress:** backend authentication and the frontend scaffold are in place. Event management, the helpdesk and the remaining UI are still under development.
+
+## Stack
+
+| Area | Technologies |
+|---|---|
+| Backend | PHP 8.5, Laravel 13, Eloquent, Composer |
+| Frontend | Vue 3, TypeScript, Vuetify, Vite, Axios, Node.js 24 |
+| Storage | MySQL 8.4 with InnoDB encryption, Redis 8 |
+| Authentication | JWT access/refresh tokens, Argon2id; TOTP MFA planned |
+| Environment | Docker Compose, Nginx, PHP-FPM, Mailpit |
+| Testing | PHPUnit, Vitest |
+| Planned helpdesk | Laravel Reverb, Laravel AI SDK |
+
+## Local setup
+
+Requires Docker with Compose v2. PHP, Composer and Node.js run inside the containers.
+
+1. Copy `.env.example` to `.env` in the repository root and set the MySQL and Redis credentials.
+2. Run these commands from the repository root for a new environment:
+
+```sh
+docker compose build
+docker compose up -d
+docker compose exec backend composer install
+docker compose exec backend php artisan key:generate
+docker compose exec backend php artisan jwt:secret
+docker compose exec backend php artisan config:clear
+```
+
+3. Back up the database before applying migrations, then create the schema and demo accounts:
+
+```sh
+docker compose exec -T mysql sh -c 'MYSQL_PWD=$MYSQL_ROOT_PASSWORD mysqldump -uroot --single-transaction --routines --databases $MYSQL_DATABASE > /backups/backup-$(date +%Y%m%d-%H%M%S).sql'
+docker compose exec backend php artisan migrate --seed
+```
+
+The seeder creates `user@example.test`, `user2@example.test` and `agent@example.test`. Initial passwords are printed only when the accounts are created; users must change them after login.
+
+The frontend installs its dependencies automatically on startup. The first start may take a few minutes.
+
+For queued password-reset emails, keep a [queue worker](https://laravel.com/docs/13.x/queues#running-the-queue-worker) running in a second terminal:
+
+```sh
+docker compose exec backend php artisan queue:work redis
+```
+
+## Containers
+
+| Service | Purpose | Default access |
+|---|---|---|
+| `nginx` | Entry point; routes API and frontend requests | http://localhost:8400 |
+| `frontend` | Vue/Vite development server and automatic dependency installation | Not published |
+| `backend` | Laravel API running on PHP-FPM | Not published |
+| `mysql` | Database with InnoDB encryption and a separate keyring volume | Not published |
+| `redis` | Cache, queued jobs and JWT blacklist | Not published |
+| `mailpit` | Captures local emails for inspection | http://localhost:8430 |
+| `adminer` | Development database browser | http://localhost:8450 |
+| `swagger` | OpenAPI documentation UI | http://localhost:8460 |
+
+Ports can be changed in `.env`. Services without a public URL are accessed through the Compose network. Named volumes retain database/keyring data, Redis state and dependencies between container restarts.
+
+API health check: http://localhost:8400/api/health. The queue worker currently runs manually using the command above; separate worker and Reverb containers are planned.
+
+## API documentation
+
+Open Swagger UI at http://localhost:8460. It reads [docs/api/openapi.yaml](docs/api/openapi.yaml), mounted read-only into the container.
+
+Use `POST /api/auth/login` to obtain an `access_token`, then paste the token into **Authorize** for protected endpoints. Test the refresh-cookie flow through the app or Postman. The same OpenAPI file can be imported into Postman.
+
+## Tests
+
+```sh
+docker compose exec backend php artisan test
+docker compose exec frontend npm run test
+```
+
+Further environment, backup and recovery details: [Docker guide](docker/README.md).
