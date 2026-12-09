@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Event Manager API
-  version: 0.2.1
+  version: 0.3.0
   summary: REST API of the Event Manager interview project.
   description: |
     JSON REST API behind the Vue SPA. The SPA and the API share one origin through nginx
@@ -27,6 +27,8 @@ tags:
     description: Login, token refresh, logout and password flows.
   - name: Profile
     description: The signed-in user's own account.
+  - name: Events
+    description: The signed-in user's own events. Other users' events answer 404.
 paths:
   /api/health:
     get:
@@ -400,6 +402,173 @@ paths:
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
 
+  /api/events:
+    get:
+      tags: [Events]
+      operationId: listEvents
+      summary: List own events (search, filters, sorting, paging)
+      description: |
+        All processing happens on the server. Default order: `occurrence` ascending, then `id`.
+        `from` / `to` are ISO 8601 instants; the SPA converts the user's local days to UTC bounds.
+        Search is a case-insensitive "contains" match on title and description; `%` and `_` are literal.
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: search, in: query, schema: { type: string, maxLength: 255 }, example: dentist }
+        - { name: from, in: query, schema: { type: string, format: date-time }, example: '2026-12-04T23:00:00Z' }
+        - name: to
+          in: query
+          description: Must not be before `from`.
+          schema: { type: string, format: date-time }
+          example: '2026-12-06T22:59:59Z'
+        - { name: when, in: query, schema: { type: string, enum: [past, upcoming] } }
+        - { name: sort, in: query, schema: { type: string, enum: [occurrence, title, created_at], default: occurrence } }
+        - { name: direction, in: query, schema: { type: string, enum: [asc, desc], default: asc } }
+        - { name: per_page, in: query, schema: { type: integer, enum: [20, 30, 50, 80], default: 20 } }
+        - { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+      responses:
+        '200':
+          description: One page of events.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EventPage' }
+              example:
+                data:
+                  - id: 12
+                    title: Team meeting
+                    occurrence: '2026-12-20T09:30:00Z'
+                    description: Weekly sync
+                    created_at: '2026-12-09T18:00:00Z'
+                    updated_at: '2026-12-09T18:00:00Z'
+                links: { first: '/api/events?page=1', last: '/api/events?page=1', prev: null, next: null }
+                meta: { current_page: 1, per_page: 20, total: 1, last_page: 1, from: 1, to: 1 }
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/PasswordChangeRequired'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    post:
+      tags: [Events]
+      operationId: createEvent
+      summary: Create an event
+      description: The owner is always the signed-in user; past dates are allowed.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EventInput' }
+            example:
+              title: Team meeting
+              occurrence: '2026-12-20T10:30:00+01:00'
+              description: Weekly sync
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EventEnvelope' }
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/PasswordChangeRequired'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/events/{event}:
+    parameters:
+      - name: event
+        in: path
+        required: true
+        schema: { type: integer, minimum: 1 }
+    get:
+      tags: [Events]
+      operationId: getEvent
+      summary: Show one own event
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The event.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EventEnvelope' }
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/PasswordChangeRequired'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    patch:
+      tags: [Events]
+      operationId: updateEventDescription
+      summary: Change the description (the only editable field)
+      description: Sending `title` or `occurrence` is rejected with 422. An empty string clears the description.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [description]
+              properties:
+                description: { type: [string, 'null'], maxLength: 5000 }
+            example:
+              description: Moved to the large meeting room.
+      responses:
+        '200':
+          description: Updated.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EventEnvelope' }
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/PasswordChangeRequired'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    delete:
+      tags: [Events]
+      operationId: deleteEvent
+      summary: Delete an event (soft delete)
+      description: The event disappears from every normal operation; there is no restore endpoint.
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Deleted.
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/PasswordChangeRequired'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+
 components:
   securitySchemes:
     bearerAuth:
@@ -497,6 +666,46 @@ components:
                 type: array
                 items: { type: string }
 
+    EventInput:
+      type: object
+      required: [title, occurrence]
+      properties:
+        title: { type: string, maxLength: 255 }
+        occurrence: { type: string, format: date-time, description: ISO 8601 with offset; stored in UTC. }
+        description: { type: [string, 'null'], maxLength: 5000 }
+    Event:
+      type: object
+      required: [id, title, occurrence, description, created_at, updated_at]
+      properties:
+        id: { type: integer }
+        title: { type: string }
+        occurrence: { type: string, format: date-time, description: 'UTC, for example 2026-12-20T09:30:00Z' }
+        description: { type: [string, 'null'] }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    EventEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/Event' }
+    EventPage:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/Event' }
+        links: { type: object }
+        meta:
+          type: object
+          required: [current_page, per_page, total, last_page]
+          properties:
+            current_page: { type: integer }
+            per_page: { type: integer }
+            total: { type: integer }
+            last_page: { type: integer }
+            from: { type: [integer, 'null'] }
+            to: { type: [integer, 'null'] }
   examples:
     TokenResponse:
       value:
@@ -512,6 +721,18 @@ components:
           mfa_enabled: false
 
   responses:
+    NotFound:
+      description: The resource does not exist or belongs to another user.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { message: Resource not found., code: NOT_FOUND }
+    PasswordChangeRequired:
+      description: The mandatory first password change must be done first.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { message: Password change required., code: PASSWORD_CHANGE_REQUIRED }
     Unauthenticated:
       description: Missing, expired or revoked token.
       content:

@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Auth\AuthController;
 use App\Http\Controllers\Auth\PasswordResetController;
+use App\Http\Controllers\EventController;
 use App\Http\Controllers\HealthController;
 use App\Http\Controllers\ProfileController;
 use Illuminate\Support\Facades\Route;
@@ -25,5 +26,8 @@ Route::middleware(['auth.api', 'throttle:api'])->group(function () {
     // Business endpoints: blocked until the initial password is changed.
     Route::middleware('password.changed')->group(function () {
         Route::put('profile/password', [ProfileController::class, 'updatePassword']);
+
+        Route::apiResource('events', EventController::class)->except('update');
+        Route::patch('events/{event}', [EventController::class, 'update'])->name('events.update');
     });
 });
