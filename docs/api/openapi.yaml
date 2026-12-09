@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Event Manager API
-  version: 0.3.0
+  version: 0.4.0
   summary: REST API of the Event Manager interview project.
   description: |
     JSON REST API behind the Vue SPA. The SPA and the API share one origin through nginx
@@ -11,7 +11,8 @@ info:
 
     Every error uses the same body: `{message, code, errors?}`. Codes: `UNAUTHENTICATED` (401),
     `FORBIDDEN` / `PASSWORD_CHANGE_REQUIRED` (403), `NOT_FOUND` (404), `VALIDATION_FAILED` (422),
-    `RATE_LIMITED` (429), `SERVICE_UNAVAILABLE` (503), `SERVER_ERROR` (500); any other 4xx is `HTTP_ERROR`.
+    `RATE_LIMITED` (429), `SERVICE_UNAVAILABLE` (503), `SERVER_ERROR` (500); any other 4xx is `HTTP_ERROR`. Helpdesk state conflicts use 409 with
+    `CONVERSATION_*` codes.
 
     The spec grows endpoint group by endpoint group as implementation steps finish.
   license:
@@ -29,6 +30,10 @@ tags:
     description: The signed-in user's own account.
   - name: Events
     description: The signed-in user's own events. Other users' events answer 404.
+  - name: Helpdesk
+    description: The signed-in user's own helpdesk chat (AI assistant first, then a human agent).
+  - name: Agent
+    description: Helpdesk agent interface (role agent only; others get 403).
 paths:
   /api/health:
     get:
@@ -569,6 +574,318 @@ paths:
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
 
+  /api/helpdesk/conversation:
+    get:
+      tags: [Helpdesk]
+      operationId: getCurrentConversation
+      summary: Current open conversation of the user, with messages
+      description: '`data` is null when the user has no open conversation.'
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The open conversation or null.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/NullableConversationEnvelope' }
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/PasswordChangeRequired'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/helpdesk/messages:
+    post:
+      tags: [Helpdesk]
+      operationId: sendHelpdeskMessage
+      summary: Send a message (opens a conversation if needed)
+      description: |
+        Stored at once; while the conversation is in `bot` status the AI assistant answers
+        asynchronously (queue) and the reply arrives over the WebSocket channel
+        `private-conversation.{id}` (`.message.created`). Limit: 10 messages/minute per user.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [body]
+              properties:
+                body: { type: string, maxLength: 2000 }
+            example: { body: How can I change the description of an event? }
+      responses:
+        '201':
+          description: The stored user message.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MessageEnvelope' }
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/PasswordChangeRequired'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/helpdesk/conversations/{conversation}/messages:
+    parameters:
+      - { name: conversation, in: path, required: true, schema: { type: integer, minimum: 1 } }
+    get:
+      tags: [Helpdesk]
+      operationId: listConversationMessages
+      summary: Messages of an own conversation (resync after reconnect)
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: after_id, in: query, description: Only messages with a greater id., schema: { type: integer, minimum: 0 } }
+      responses:
+        '200':
+          description: Messages ordered by id.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MessageList' }
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/PasswordChangeRequired'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/helpdesk/conversations/{conversation}/handover:
+    parameters:
+      - { name: conversation, in: path, required: true, schema: { type: integer, minimum: 1 } }
+    post:
+      tags: [Helpdesk]
+      operationId: requestHandover
+      summary: Ask for a human agent
+      description: '`bot` → `waiting_for_agent`; idempotent while waiting or already with an agent.'
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Updated conversation.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConversationEnvelope' }
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/PasswordChangeRequired'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/helpdesk/conversations/{conversation}/close:
+    parameters:
+      - { name: conversation, in: path, required: true, schema: { type: integer, minimum: 1 } }
+    post:
+      tags: [Helpdesk]
+      operationId: closeOwnConversation
+      summary: Close the own conversation
+      description: The next message starts a new conversation.
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Closed conversation.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConversationEnvelope' }
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/PasswordChangeRequired'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/agent/conversations:
+    get:
+      tags: [Agent]
+      operationId: listAgentConversations
+      summary: Queue and history of every conversation (newest first)
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: status, in: query, schema: { type: string, enum: [bot, waiting_for_agent, with_agent, closed] } }
+        - { name: page, in: query, schema: { type: integer, minimum: 1 } }
+      responses:
+        '200':
+          description: One page of conversations.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConversationPage' }
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          description: Not a helpdesk agent, or the initial password change is pending.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { message: This action is forbidden., code: FORBIDDEN }
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/agent/conversations/{conversation}:
+    parameters:
+      - { name: conversation, in: path, required: true, schema: { type: integer, minimum: 1 } }
+    get:
+      tags: [Agent]
+      operationId: getAgentConversation
+      summary: One conversation with all messages
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The conversation.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConversationEnvelope' }
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          description: Not a helpdesk agent, or the initial password change is pending.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { message: This action is forbidden., code: FORBIDDEN }
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/agent/conversations/{conversation}/claim:
+    parameters:
+      - { name: conversation, in: path, required: true, schema: { type: integer, minimum: 1 } }
+    post:
+      tags: [Agent]
+      operationId: claimConversation
+      summary: Take over a waiting conversation
+      description: Atomic; when two agents click at once only one succeeds, the other gets 409 `CONVERSATION_ALREADY_CLAIMED`.
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Claimed conversation.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConversationEnvelope' }
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          description: Not a helpdesk agent, or the initial password change is pending.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { message: This action is forbidden., code: FORBIDDEN }
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/agent/conversations/{conversation}/messages:
+    parameters:
+      - { name: conversation, in: path, required: true, schema: { type: integer, minimum: 1 } }
+    post:
+      tags: [Agent]
+      operationId: sendAgentMessage
+      summary: Reply in a conversation claimed by this agent
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [body]
+              properties:
+                body: { type: string, maxLength: 2000 }
+            example: { body: How can I change the description of an event? }
+      responses:
+        '201':
+          description: The stored agent message.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MessageEnvelope' }
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          description: Not a helpdesk agent, or the initial password change is pending.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { message: This action is forbidden., code: FORBIDDEN }
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/agent/conversations/{conversation}/close:
+    parameters:
+      - { name: conversation, in: path, required: true, schema: { type: integer, minimum: 1 } }
+    post:
+      tags: [Agent]
+      operationId: closeAgentConversation
+      summary: Close a conversation (unassigned or own)
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Closed conversation.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConversationEnvelope' }
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          description: Not a helpdesk agent, or the initial password change is pending.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { message: This action is forbidden., code: FORBIDDEN }
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+
 components:
   securitySchemes:
     bearerAuth:
@@ -654,6 +971,10 @@ components:
             - SERVICE_UNAVAILABLE
             - SERVER_ERROR
             - HTTP_ERROR
+            - CONVERSATION_ALREADY_CLAIMED
+            - CONVERSATION_NOT_WAITING
+            - CONVERSATION_NOT_ACTIVE
+            - CONVERSATION_CLOSED
     ValidationError:
       allOf:
         - $ref: '#/components/schemas/Error'
@@ -706,6 +1027,80 @@ components:
             last_page: { type: integer }
             from: { type: [integer, 'null'] }
             to: { type: [integer, 'null'] }
+    ChatMessage:
+      type: object
+      required: [id, conversation_id, sender_type, sender_name, body, created_at]
+      properties:
+        id: { type: integer }
+        conversation_id: { type: integer }
+        sender_type: { type: string, enum: [user, bot, agent, system] }
+        sender_name: { type: [string, 'null'] }
+        body: { type: string }
+        created_at: { type: string, format: date-time }
+    MessageEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/ChatMessage' }
+    MessageList:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/ChatMessage' }
+    PersonRef:
+      type: object
+      properties:
+        id: { type: integer }
+        name: { type: string }
+    Conversation:
+      type: object
+      required: [id, status, created_at]
+      properties:
+        id: { type: integer }
+        status: { type: string, enum: [bot, waiting_for_agent, with_agent, closed] }
+        user: { $ref: '#/components/schemas/PersonRef', description: Agent views only. }
+        agent:
+          oneOf:
+            - $ref: '#/components/schemas/PersonRef'
+            - type: 'null'
+        waiting_seconds: { type: [integer, 'null'] }
+        last_message:
+          type: [object, 'null']
+          properties:
+            sender_type: { type: string }
+            preview: { type: string }
+            created_at: { type: string, format: date-time }
+        handed_over_at: { type: [string, 'null'], format: date-time }
+        closed_at: { type: [string, 'null'], format: date-time }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+        messages:
+          type: array
+          items: { $ref: '#/components/schemas/ChatMessage' }
+    ConversationEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/Conversation' }
+    NullableConversationEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data:
+          oneOf:
+            - $ref: '#/components/schemas/Conversation'
+            - type: 'null'
+    ConversationPage:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/Conversation' }
+        links: { type: object }
+        meta: { type: object }
   examples:
     TokenResponse:
       value:
@@ -721,6 +1116,16 @@ components:
           mfa_enabled: false
 
   responses:
+    Conflict:
+      description: The conversation is not in the right state for this action.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          examples:
+            alreadyClaimed: { value: { message: Another agent has already claimed this conversation., code: CONVERSATION_ALREADY_CLAIMED } }
+            notWaiting: { value: { message: The conversation is not waiting for an agent., code: CONVERSATION_NOT_WAITING } }
+            notActive: { value: { message: The conversation is not active., code: CONVERSATION_NOT_ACTIVE } }
+            closed: { value: { message: The conversation is closed., code: CONVERSATION_CLOSED } }
     NotFound:
       description: The resource does not exist or belongs to another user.
       content:

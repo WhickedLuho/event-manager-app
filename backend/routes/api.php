@@ -4,6 +4,8 @@ use App\Http\Controllers\Auth\AuthController;
 use App\Http\Controllers\Auth\PasswordResetController;
 use App\Http\Controllers\EventController;
 use App\Http\Controllers\HealthController;
+use App\Http\Controllers\Helpdesk\AgentConversationController;
+use App\Http\Controllers\Helpdesk\HelpdeskController;
 use App\Http\Controllers\ProfileController;
 use Illuminate\Support\Facades\Route;
 
@@ -29,5 +31,23 @@ Route::middleware(['auth.api', 'throttle:api'])->group(function () {
 
         Route::apiResource('events', EventController::class)->except('update');
         Route::patch('events/{event}', [EventController::class, 'update'])->name('events.update');
+
+        // Helpdesk, own chat: every signed-in user, agents included (06. 6.2).
+        Route::prefix('helpdesk')->controller(HelpdeskController::class)->group(function () {
+            Route::get('conversation', 'current');
+            Route::post('messages', 'storeMessage')->middleware('throttle:helpdesk');
+            Route::get('conversations/{conversation}/messages', 'messages');
+            Route::post('conversations/{conversation}/handover', 'handover');
+            Route::post('conversations/{conversation}/close', 'close');
+        });
+
+        // Helpdesk, agent side: queue, history and the claimed chats (06. 6.3).
+        Route::prefix('agent/conversations')->middleware('agent')->controller(AgentConversationController::class)->group(function () {
+            Route::get('/', 'index');
+            Route::get('{conversation}', 'show');
+            Route::post('{conversation}/claim', 'claim');
+            Route::post('{conversation}/messages', 'storeMessage')->middleware('throttle:helpdesk');
+            Route::post('{conversation}/close', 'close');
+        });
     });
 });

@@ -14,7 +14,7 @@ I am building this interview project with a Laravel REST API and a separate Vue 
 | Authentication | JWT access/refresh tokens, Argon2id; TOTP MFA planned |
 | Environment | Docker Compose, Nginx, PHP-FPM, Mailpit |
 | Testing | PHPUnit, Vitest |
-| Planned helpdesk | Laravel Reverb, Laravel AI SDK |
+| Helpdesk | Laravel Reverb, Laravel AI SDK (Gemini Flash), Markdown knowledge base |
 
 ## Local setup
 
@@ -43,11 +43,13 @@ The seeder creates `user@example.test`, `user2@example.test` and `agent@example.
 
 The frontend installs its dependencies automatically on startup. The first start may take a few minutes.
 
-For queued password-reset emails, keep a [queue worker](https://laravel.com/docs/13.x/queues#running-the-queue-worker) running in a second terminal:
+Load the helpdesk knowledge base (Markdown files in `knowledge/`) and set `GEMINI_API_KEY` in `.env` for the AI assistant:
 
 ```sh
-docker compose exec backend php artisan queue:work redis
+docker compose exec backend php artisan kb:sync
 ```
+
+Queued jobs (AI replies, password-reset emails, broadcasts) are processed by the `worker` container automatically.
 
 ## Containers
 
@@ -58,13 +60,15 @@ docker compose exec backend php artisan queue:work redis
 | `backend` | Laravel API running on PHP-FPM | Not published |
 | `mysql` | Database with InnoDB encryption and a separate keyring volume | Not published |
 | `redis` | Cache, queued jobs and JWT blacklist | Not published |
+| `worker` | Queue worker for AI replies, emails and broadcasts | Not published |
+| `reverb` | Laravel Reverb WebSocket server | Through nginx (`/app/`) |
 | `mailpit` | Captures local emails for inspection | http://localhost:8430 |
 | `adminer` | Development database browser | http://localhost:8450 |
 | `swagger` | OpenAPI documentation UI | http://localhost:8460 |
 
 Ports can be changed in `.env`. Services without a public URL are accessed through the Compose network. Named volumes retain database/keyring data, Redis state and dependencies between container restarts.
 
-API health check: http://localhost:8400/api/health. The queue worker currently runs manually using the command above; separate worker and Reverb containers are planned.
+API health check: http://localhost:8400/api/health.
 
 ## API documentation
 

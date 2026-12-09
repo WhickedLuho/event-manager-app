@@ -2,7 +2,9 @@
 
 namespace App\Providers;
 
+use App\Contracts\HelpdeskAssistant;
 use App\Models\User;
+use App\Services\Helpdesk\AiHelpdeskAssistant;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
@@ -18,6 +20,9 @@ class AppServiceProvider extends ServiceProvider
     {
         // Access tokens only from the Authorization header, never from query string or body (they would end up in logs).
         $this->app->extend('tymon.jwt.parser', fn (Parser $parser) => $parser->setChain([new AuthHeaders]));
+
+        // Tests bind a fake; the real provider is chosen in config/ai.php (D-09, S-11).
+        $this->app->bind(HelpdeskAssistant::class, AiHelpdeskAssistant::class);
     }
 
     public function boot(): void
@@ -49,5 +54,8 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('refresh', fn (Request $request) => Limit::perMinute(30)->by($request->ip()));
 
         RateLimiter::for('api', fn (Request $request) => Limit::perMinute(60)->by($request->user()?->id ?: $request->ip()));
+
+        // Chat messages per user; also caps the AI calls a single user can trigger (06. 6.6).
+        RateLimiter::for('helpdesk', fn (Request $request) => Limit::perMinute(10)->by($request->user()?->id ?: $request->ip()));
     }
 }

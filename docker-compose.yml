@@ -1,6 +1,6 @@
 name: ucc-events
 
-# Shared PHP image: the worker and Reverb services added later will also use it.
+# Shared PHP image for the backend, worker and Reverb services.
 x-backend-image: &backend-build
   context: ./backend
   dockerfile: ../docker/php/Dockerfile
@@ -26,6 +26,8 @@ services:
         condition: service_started
       frontend:
         condition: service_started
+      reverb:
+        condition: service_started
     networks: [internal]
     restart: unless-stopped
 
@@ -33,7 +35,7 @@ services:
     deploy:
       resources:
         limits:
-          cpus: "1.0"
+          cpus: "0.8"
           memory: 512M
     build: *backend-build
     volumes:
@@ -42,9 +44,52 @@ services:
       - ./.env:/var/www/html/.env
       # The vendor directory uses a named volume; a Windows bind mount would be very slow.
       - backend_vendor:/var/www/html/vendor
+      # Helpdesk knowledge base (Markdown), loaded with `php artisan kb:sync`.
+      - ./knowledge:/var/www/html/knowledge:ro
     depends_on:
       mysql:
         condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks: [internal]
+    restart: unless-stopped
+
+  # Queue worker: AI replies, queued e-mails and broadcasts. Same image and code as the backend.
+  worker:
+    deploy:
+      resources:
+        limits:
+          cpus: "0.4"
+          memory: 256M
+    build: *backend-build
+    command: php artisan queue:work redis --tries=2 --timeout=60 --sleep=1
+    volumes:
+      - ./backend:/var/www/html
+      - ./.env:/var/www/html/.env
+      - backend_vendor:/var/www/html/vendor
+      - ./knowledge:/var/www/html/knowledge:ro
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks: [internal]
+    restart: unless-stopped
+
+  # Laravel Reverb WebSocket server. Reached only through nginx (/app/, /apps/), same origin as the SPA.
+  reverb:
+    deploy:
+      resources:
+        limits:
+          cpus: "0.2"
+          memory: 128M
+    build: *backend-build
+    command: php artisan reverb:start --host=0.0.0.0 --port=8080
+    volumes:
+      - ./backend:/var/www/html
+      - ./.env:/var/www/html/.env
+      - backend_vendor:/var/www/html/vendor
+    depends_on:
       redis:
         condition: service_healthy
     networks: [internal]
@@ -56,7 +101,7 @@ services:
     deploy:
       resources:
         limits:
-          cpus: "1.0"
+          cpus: "0.8"
           memory: 1536M
     image: node:24-alpine
     working_dir: /app
@@ -75,7 +120,7 @@ services:
     deploy:
       resources:
         limits:
-          cpus: "1.0"
+          cpus: "0.8"
           memory: 1G
     build: ./docker/mysql
     # Always run as the mysql user; otherwise the entrypoint's root phase creates a root-owned

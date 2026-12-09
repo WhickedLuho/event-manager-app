@@ -3,6 +3,7 @@
 use App\Exceptions\ApiException;
 use App\Exceptions\ApiExceptionRenderer;
 use App\Http\Middleware\AuthenticateApi;
+use App\Http\Middleware\EnsureAgent;
 use App\Http\Middleware\EnsurePasswordChanged;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -15,10 +16,16 @@ return Application::configure(basePath: dirname(__DIR__))
         api: __DIR__.'/../routes/api.php',
         commands: __DIR__.'/../routes/console.php',
     )
+    // POST /api/broadcasting/auth with the same JWT auth as the API (no session, no CSRF).
+    ->withBroadcasting(__DIR__.'/../routes/channels.php', [
+        'prefix' => 'api',
+        'middleware' => ['auth.api', 'throttle:api', 'password.changed'],
+    ])
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->alias([
             'auth.api' => AuthenticateApi::class,
             'password.changed' => EnsurePasswordChanged::class,
+            'agent' => EnsureAgent::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
