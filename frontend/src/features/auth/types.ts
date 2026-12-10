@@ -17,6 +17,14 @@ export interface SessionPayload {
   user: User
 }
 
+/** Login answer when the account has MFA on: a short-lived token for the second step only. */
+export interface MfaChallenge {
+  mfa_required: true
+  mfa_token: string
+}
+
+export type LoginResponse = SessionPayload | MfaChallenge
+
 export interface MessageResponse {
   message: string
 }

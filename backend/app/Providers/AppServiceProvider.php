@@ -44,6 +44,12 @@ class AppServiceProvider extends ServiceProvider
 
         RateLimiter::for('login', fn (Request $request) => Limit::perMinute(5)->by($email($request).'|'.$request->ip()));
 
+        // Per MFA token, so the 6-digit code cannot be guessed; per IP against fresh tokens.
+        RateLimiter::for('mfa-verify', fn (Request $request) => [
+            Limit::perMinute(5)->by('token:'.hash('sha256', (string) $request->input('mfa_token'))),
+            Limit::perMinute(20)->by('ip:'.$request->ip()),
+        ]);
+
         RateLimiter::for('password-forgot', fn (Request $request) => [
             Limit::perHour(3)->by('email:'.$email($request)),
             Limit::perHour(10)->by('ip:'.$request->ip()),

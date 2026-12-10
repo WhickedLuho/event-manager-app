@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Event Manager API
-  version: 0.5.0
+  version: 0.6.0
   summary: REST API of the Event Manager interview project.
   description: |
     JSON REST API behind the Vue SPA. The SPA and the API share one origin through nginx
@@ -12,7 +12,7 @@ info:
     Every error uses the same body: `{message, code, errors?}`. Codes: `UNAUTHENTICATED` (401),
     `FORBIDDEN` / `PASSWORD_CHANGE_REQUIRED` (403), `NOT_FOUND` (404), `VALIDATION_FAILED` (422),
     `RATE_LIMITED` (429), `SERVICE_UNAVAILABLE` (503), `SERVER_ERROR` (500); any other 4xx is `HTTP_ERROR`. Helpdesk state conflicts use 409 with
-    `CONVERSATION_*` codes.
+    `CONVERSATION_*` codes, MFA state conflicts 409 with `MFA_*` codes.
 
     The spec grows endpoint group by endpoint group as implementation steps finish.
   license:
@@ -75,8 +75,9 @@ paths:
         If `user.must_change_password` is true, business endpoints return 403 `PASSWORD_CHANGE_REQUIRED`
         until `POST /api/auth/password/initial` succeeds; `me`, `password/initial` and `logout` stay available.
 
-        Step 7 adds MFA: when MFA is enabled the response becomes `{mfa_required: true, mfa_token}`
-        and a second verification call is needed. Not part of this version.
+        With MFA on, the response is `{mfa_required: true, mfa_token}` instead, without a refresh
+        cookie: finish the login with `POST /api/auth/mfa/verify`. MFA comes before the initial
+        password change.
 
         Rate limit: 5 per minute per e-mail + IP.
       security: []
@@ -102,10 +103,14 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/TokenResponse'
+                oneOf:
+                  - $ref: '#/components/schemas/TokenResponse'
+                  - $ref: '#/components/schemas/MfaRequired'
               examples:
                 default:
                   $ref: '#/components/examples/TokenResponse'
+                mfaRequired:
+                  value: { mfa_required: true, mfa_token: 3f9aKq7ZbW2mNc8Rt1Lx... }
         '401':
           description: Invalid credentials.
           content:
@@ -117,6 +122,64 @@ paths:
                 code: UNAUTHENTICATED
         '422':
           $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+
+  /api/auth/mfa/verify:
+    post:
+      tags: [Auth]
+      operationId: verifyMfa
+      summary: Second login step with a TOTP or recovery code
+      description: |
+        Exchanges the `mfa_token` from the login and a code for a normal session. `code` is the
+        6-digit code of the authenticator app or one of the recovery codes (spaces, dashes and
+        letter case are ignored). Each TOTP time step and each recovery code works once.
+
+        The `mfa_token` is an opaque random value (the server keeps only its hash in Redis), valid for
+        5 minutes and only here; it is never accepted as an access token.
+        A wrong code gives 422 and the token stays usable; after a successful login it is deleted.
+
+        Rate limit: 5 per minute per `mfa_token`, 20 per minute per IP.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [mfa_token, code]
+              properties:
+                mfa_token: { type: string, maxLength: 2048 }
+                code: { type: string, maxLength: 32, description: 6-digit TOTP or a recovery code. }
+            example:
+              mfa_token: 3f9aKq7ZbW2mNc8Rt1Lx...
+              code: '492039'
+      responses:
+        '200':
+          description: Signed in.
+          headers:
+            Set-Cookie:
+              $ref: '#/components/headers/SetRefreshCookie'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenResponse'
+              examples:
+                default:
+                  $ref: '#/components/examples/TokenResponse'
+        '401':
+          description: Missing, expired or already used MFA token.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                message: The sign-in has expired. Please sign in again.
+                code: UNAUTHENTICATED
+        '422':
+          $ref: '#/components/responses/InvalidMfaCode'
         '429':
           $ref: '#/components/responses/RateLimited'
         '503':
@@ -406,6 +469,147 @@ paths:
           $ref: '#/components/responses/RateLimited'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
+
+  /api/profile/mfa/setup:
+    post:
+      tags: [Profile]
+      operationId: setupMfa
+      summary: Start the MFA setup
+      description: |
+        Creates a new pending TOTP secret (stored encrypted) and returns it with a QR code for
+        Google Authenticator or a similar app. MFA is active only after `confirm`. Calling it again
+        replaces the pending secret.
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Pending secret created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MfaSetup'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/PasswordChangeRequired'
+        '409':
+          $ref: '#/components/responses/MfaConflict'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+
+  /api/profile/mfa/confirm:
+    post:
+      tags: [Profile]
+      operationId: confirmMfa
+      summary: Turn MFA on with a code from the app
+      description: |
+        Activates MFA and returns 8 one-time recovery codes. They are shown only in this response;
+        the server keeps only their hashes.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code]
+              properties:
+                code: { type: string, pattern: '^\s*\d{3}\s*\d{3}\s*$', description: 6-digit TOTP code. }
+            example:
+              code: '492039'
+      responses:
+        '200':
+          description: MFA is on.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecoveryCodes'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/PasswordChangeRequired'
+        '409':
+          $ref: '#/components/responses/MfaConflict'
+        '422':
+          $ref: '#/components/responses/InvalidMfaCode'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+
+  /api/profile/mfa/disable:
+    post:
+      tags: [Profile]
+      operationId: disableMfa
+      summary: Turn MFA off
+      description: |
+        Needs the current password and a TOTP or recovery code. Deletes the secret and the recovery
+        codes, revokes all other sessions and returns a fresh token pair.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MfaChallenge'
+            example:
+              current_password: Correct-Horse-42
+              code: '492039'
+      responses:
+        '200':
+          description: MFA is off; new tokens issued.
+          headers:
+            Set-Cookie:
+              $ref: '#/components/headers/SetRefreshCookie'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenResponse'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/PasswordChangeRequired'
+        '409':
+          $ref: '#/components/responses/MfaConflict'
+        '422':
+          $ref: '#/components/responses/InvalidMfaCode'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+
+  /api/profile/mfa/recovery-codes:
+    post:
+      tags: [Profile]
+      operationId: regenerateRecoveryCodes
+      summary: Replace the recovery codes
+      description: Needs the current password and a TOTP or recovery code. The old codes stop working.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MfaChallenge'
+            example:
+              current_password: Correct-Horse-42
+              code: '492039'
+      responses:
+        '200':
+          description: New recovery codes.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecoveryCodes'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/PasswordChangeRequired'
+        '409':
+          $ref: '#/components/responses/MfaConflict'
+        '422':
+          $ref: '#/components/responses/InvalidMfaCode'
+        '429':
+          $ref: '#/components/responses/RateLimited'
 
   /api/events:
     get:
@@ -940,6 +1144,33 @@ components:
         token_type: { type: string, const: Bearer }
         expires_in: { type: integer, description: Lifetime in seconds., example: 900 }
         user: { $ref: '#/components/schemas/User' }
+    MfaRequired:
+      type: object
+      required: [mfa_required, mfa_token]
+      properties:
+        mfa_required: { type: boolean, const: true }
+        mfa_token: { type: string, description: 'Opaque 5-minute token, valid only for POST /api/auth/mfa/verify.' }
+    MfaSetup:
+      type: object
+      required: [secret, qr_code]
+      properties:
+        secret: { type: string, description: Base32 secret for manual entry in the app., example: JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP }
+        qr_code: { type: string, description: SVG QR code as a data URI (otpauth URL)., example: 'data:image/svg+xml;base64,PHN2Zy...' }
+    MfaChallenge:
+      type: object
+      required: [current_password, code]
+      properties:
+        current_password: { type: string, maxLength: 255 }
+        code: { type: string, maxLength: 32, description: 6-digit TOTP or a recovery code. }
+    RecoveryCodes:
+      type: object
+      required: [recovery_codes]
+      properties:
+        recovery_codes:
+          type: array
+          minItems: 8
+          maxItems: 8
+          items: { type: string, example: 7KQ2M-X9PLD }
     NewPassword:
       type: object
       required: [password, password_confirmation]
@@ -1117,6 +1348,25 @@ components:
           mfa_enabled: false
 
   responses:
+    MfaConflict:
+      description: MFA is not in the right state for this action.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          examples:
+            alreadyEnabled: { value: { message: MFA is already enabled., code: MFA_ALREADY_ENABLED } }
+            notEnabled: { value: { message: MFA is not enabled., code: MFA_NOT_ENABLED } }
+            setupRequired: { value: { message: Start the MFA setup first., code: MFA_SETUP_REQUIRED } }
+    InvalidMfaCode:
+      description: Invalid input, or a wrong or already used code.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ValidationError' }
+          example:
+            message: The code is invalid.
+            code: VALIDATION_FAILED
+            errors:
+              code: [The code is invalid.]
     Conflict:
       description: The conversation is not in the right state for this action.
       content:

@@ -18,6 +18,11 @@ export function startSession(payload: SessionPayload): void {
   state.user = payload.user
 }
 
+/** After a profile change that returns the user without new tokens. */
+export function updateUser(user: User): void {
+  state.user = user
+}
+
 export function endSession(): void {
   state.accessToken = null
   state.user = null

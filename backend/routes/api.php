@@ -6,6 +6,7 @@ use App\Http\Controllers\EventController;
 use App\Http\Controllers\HealthController;
 use App\Http\Controllers\Helpdesk\AgentConversationController;
 use App\Http\Controllers\Helpdesk\HelpdeskController;
+use App\Http\Controllers\MfaController;
 use App\Http\Controllers\ProfileController;
 use Illuminate\Support\Facades\Route;
 
@@ -14,6 +15,7 @@ Route::get('/health', HealthController::class);
 // Public auth endpoints, each with its own rate limit.
 Route::prefix('auth')->group(function () {
     Route::post('login', [AuthController::class, 'login'])->middleware('throttle:login');
+    Route::post('mfa/verify', [AuthController::class, 'verifyMfa'])->middleware('throttle:mfa-verify');
     Route::post('refresh', [AuthController::class, 'refresh'])->middleware('throttle:refresh');
     Route::post('password/forgot', [PasswordResetController::class, 'forgot'])->middleware('throttle:password-forgot');
     Route::post('password/reset', [PasswordResetController::class, 'reset'])->middleware('throttle:password-reset');
@@ -28,6 +30,12 @@ Route::middleware(['auth.api', 'throttle:api'])->group(function () {
     // Business endpoints: blocked until the initial password is changed.
     Route::middleware('password.changed')->group(function () {
         Route::put('profile/password', [ProfileController::class, 'updatePassword']);
+        Route::prefix('profile/mfa')->controller(MfaController::class)->group(function () {
+            Route::post('setup', 'setup');
+            Route::post('confirm', 'confirm');
+            Route::post('disable', 'disable');
+            Route::post('recovery-codes', 'regenerateRecoveryCodes');
+        });
 
         Route::apiResource('events', EventController::class)->except('update');
         Route::patch('events/{event}', [EventController::class, 'update'])->name('events.update');

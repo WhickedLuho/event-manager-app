@@ -3,6 +3,7 @@ import { ref } from 'vue'
 import { authApi } from '@/features/auth/api'
 import { session, startSession } from '@/features/auth/session'
 import PasswordRules from '@/features/auth/components/PasswordRules.vue'
+import MfaCard from '../components/MfaCard.vue'
 import { fieldError, toApiError, type ApiError } from '@/shared/api/errors'
 
 const currentPassword = ref('')
@@ -45,12 +46,7 @@ async function submit() {
           <v-list-item title="Role" :subtitle="session.user?.role" />
         </v-list>
       </v-card>
-      <v-card
-        title="Two-factor authentication"
-        subtitle="Coming soon"
-        variant="outlined"
-        class="mt-4"
-      />
+      <MfaCard class="mt-4" />
     </v-col>
 
     <v-col cols="12" md="7">

@@ -11,7 +11,7 @@ I am building this interview project with a Laravel REST API and a separate Vue 
 | Backend | PHP 8.5, Laravel 13, Eloquent, Composer |
 | Frontend | Vue 3, TypeScript, Vuetify, Vite, Axios, Node.js 24 |
 | Storage | MySQL 8.4 with InnoDB encryption, Redis 8 |
-| Authentication | JWT access/refresh tokens, Argon2id; TOTP MFA planned |
+| Authentication | JWT access/refresh tokens, Argon2id, TOTP MFA with recovery codes |
 | Environment | Docker Compose, Nginx, PHP-FPM, Mailpit |
 | Testing | PHPUnit, Vitest |
 | Helpdesk | Laravel Reverb, Laravel AI SDK (Gemini Flash), Markdown knowledge base |

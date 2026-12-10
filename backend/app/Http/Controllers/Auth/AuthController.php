@@ -6,6 +6,7 @@ use App\Exceptions\ApiException;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\InitialPasswordRequest;
 use App\Http\Requests\Auth\LoginRequest;
+use App\Http\Requests\Auth\VerifyMfaRequest;
 use App\Http\Resources\UserResource;
 use App\Http\Responses\SessionResponse;
 use App\Models\User;
@@ -21,7 +22,18 @@ class AuthController extends Controller
 
     public function login(LoginRequest $request): JsonResponse
     {
-        return SessionResponse::make($this->auth->login($request->validated('email'), $request->validated('password')));
+        $result = $this->auth->login($request->validated('email'), $request->validated('password'));
+
+        if (isset($result['mfa_token'])) {
+            return response()->json(['mfa_required' => true, 'mfa_token' => $result['mfa_token']]);
+        }
+
+        return SessionResponse::make($result);
+    }
+
+    public function verifyMfa(VerifyMfaRequest $request): JsonResponse
+    {
+        return SessionResponse::make($this->auth->verifyMfa($request->validated('mfa_token'), $request->validated('code')));
     }
 
     public function refresh(Request $request): JsonResponse

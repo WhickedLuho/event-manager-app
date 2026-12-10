@@ -1,11 +1,17 @@
 import { http } from '@/shared/api/http'
-import type { MessageResponse, SessionPayload, User } from './types'
+import type { LoginResponse, MessageResponse, SessionPayload, User } from './types'
 
 const publicCall = { skipAuthRefresh: true }
 
 export const authApi = {
-  async login(email: string, password: string): Promise<SessionPayload> {
-    return (await http.post<SessionPayload>('/auth/login', { email, password }, publicCall)).data
+  async login(email: string, password: string): Promise<LoginResponse> {
+    return (await http.post<LoginResponse>('/auth/login', { email, password }, publicCall)).data
+  },
+
+  /** Second login step with a TOTP or recovery code. */
+  async verifyMfa(mfaToken: string, code: string): Promise<SessionPayload> {
+    const body = { mfa_token: mfaToken, code }
+    return (await http.post<SessionPayload>('/auth/mfa/verify', body, publicCall)).data
   },
 
   async refresh(): Promise<SessionPayload> {
