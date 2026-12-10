@@ -7,7 +7,7 @@ use PHPOpenSourceSaver\JWTAuth\Providers\Storage\Illuminate;
 
 /**
  * Keeps the JWT blacklist in the dedicated 'jwt' cache store (Redis db 2),
- * separate from the application cache (D-44).
+ * separate from the application cache.
  */
 class JwtBlacklistStorage extends Illuminate
 {

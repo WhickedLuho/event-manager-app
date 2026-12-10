@@ -14,7 +14,7 @@ class Event extends Model
     use HasFactory, SoftDeletes;
 
     /**
-     * user_id is not fillable: the owner is always set by the backend (D-25).
+     * user_id is not fillable: the owner is always set by the backend.
      *
      * @var list<string>
      */

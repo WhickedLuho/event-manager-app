@@ -45,7 +45,7 @@ async function save() {
             {{ error.message }}
           </v-alert>
 
-          <!-- Only the description is editable (K-07); title and time are read-only. -->
+          <!-- Only the description is editable; title and time are read-only. -->
           <v-textarea
             v-if="editing"
             v-model="description"

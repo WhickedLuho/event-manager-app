@@ -3,7 +3,7 @@ import { isAxiosError } from 'axios'
 import { authApi } from './api'
 import type { SessionPayload, User } from './types'
 
-// Native Vue state (D-33): the access token lives only in memory, never in localStorage (D-42).
+// Native Vue state: the access token lives only in memory, never in localStorage.
 const state = reactive<{ user: User | null; accessToken: string | null }>({
   user: null,
   accessToken: null,

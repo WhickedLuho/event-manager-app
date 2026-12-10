@@ -10,7 +10,7 @@ class UpdateEventRequest extends FormRequest
     public function rules(): array
     {
         return [
-            // Only the description can change (K-07); sending anything else is an explicit error.
+            // Only the description can change; sending anything else is an explicit error.
             'description' => ['present', 'nullable', 'string', 'max:5000'],
             'title' => ['prohibited'],
             'occurrence' => ['prohibited'],

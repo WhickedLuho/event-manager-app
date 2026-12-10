@@ -43,7 +43,7 @@ return [
             'provider' => 'users',
         ],
 
-        // Stateless API authentication with short-lived JWT access tokens (D-34).
+        // Stateless API authentication with short-lived JWT access tokens.
         'api' => [
             'driver' => 'jwt',
             'provider' => 'users',
@@ -51,7 +51,7 @@ return [
     ],
 
     /*
-    | Opaque refresh tokens, stored hashed and sent only in an HttpOnly cookie (D-42).
+    | Opaque refresh tokens, stored hashed and sent only in an HttpOnly cookie.
     */
     'refresh_token' => [
         'cookie' => 'refresh_token',

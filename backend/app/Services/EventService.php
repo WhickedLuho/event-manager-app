@@ -8,13 +8,13 @@ use App\Models\User;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Carbon;
 
-/** Event business logic: the owner is always the signed-in user (D-25). */
+/** Event business logic: the owner is always the signed-in user. */
 class EventService
 {
     public function __construct(private readonly AuditLogger $audit) {}
 
     /**
-     * Server-side search, filters, sorting and paging (D-24, 07. 7.2).
+     * Server-side search, filters, sorting and paging.
      *
      * @param  array{search?: ?string, from?: ?string, to?: ?string, when?: ?string, sort?: ?string, direction?: ?string, per_page?: int|string|null}  $filters
      * @return LengthAwarePaginator<int, Event>

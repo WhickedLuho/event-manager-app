@@ -24,7 +24,7 @@ export function safeRedirect(target: unknown): string {
     : '/events'
 }
 
-/** UX guard only: the backend enforces every rule again (S-30). */
+/** UX guard only: the backend enforces every rule again. */
 export function resolveAccess(
   to: RouteLocationNormalized,
   user: User | null,

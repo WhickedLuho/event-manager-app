@@ -13,6 +13,8 @@ class ListConversationsRequest extends FormRequest
     {
         return [
             'status' => ['nullable', Rule::enum(ConversationStatus::class)],
+            // mine=1: only the conversations assigned to the signed-in agent.
+            'mine' => ['nullable', 'boolean'],
             'page' => ['nullable', 'integer', 'min:1'],
         ];
     }

@@ -1,4 +1,4 @@
-// The API speaks UTC (ISO 8601); the user sees and types local time (D-44).
+// The API speaks UTC (ISO 8601); the user sees and types local time.
 
 /** "2026-12-20T10:30" from a datetime-local input, read as local time → UTC ISO string. */
 export function localInputToUtc(value: string): string {

@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
- * Opaque refresh tokens with rotation and reuse detection (D-42).
+ * Opaque refresh tokens with rotation and reuse detection.
  * Only the SHA-256 hash is stored; the plain value lives in the HttpOnly cookie.
  */
 class RefreshTokenService

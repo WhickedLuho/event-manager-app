@@ -88,6 +88,7 @@ Every service has CPU and memory limits (`deploy.resources.limits`), in total ex
 
 - The `worker` container processes the queue continuously (AI replies, password-reset e-mails, WebSocket messages); a manual `queue:work` is no longer needed. After code changes: `docker compose restart worker`.
 - `reverb` is the WebSocket server; browsers reach it through nginx (`/app/`), PHP through the internal network (`reverb:8080`).
+- The browser client (Laravel Echo + pusher-js) gets the public `REVERB_APP_KEY` as `VITE_REVERB_APP_KEY` from docker-compose; after changing the key, recreate the frontend: `docker compose up -d frontend`.
 - The knowledge base is the repository's `knowledge/` folder (Markdown), mounted at `/var/www/html/knowledge`. After changes: `docker compose exec backend php artisan kb:sync`.
 - The bot needs a Gemini API key in `.env` (`GEMINI_API_KEY`); without it the bot says it is unavailable and offers a human agent. Set your own random values for `REVERB_APP_KEY` and `REVERB_APP_SECRET` in `.env`.
 

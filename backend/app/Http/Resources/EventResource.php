@@ -12,7 +12,7 @@ class EventResource extends JsonResource
     /** @return array<string, mixed> */
     public function toArray(Request $request): array
     {
-        // ISO 8601 in UTC; the SPA shows it in the browser's time zone (D-44).
+        // ISO 8601 in UTC; the SPA shows it in the browser's time zone.
         return [
             'id' => $this->id,
             'title' => $this->title,

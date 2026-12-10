@@ -181,7 +181,7 @@ return [
             'backoff_cap' => env('REDIS_BACKOFF_CAP', 1000),
         ],
 
-        // Separate database for the JWT blacklist, so `cache:clear` cannot drop it (D-44).
+        // Separate database for the JWT blacklist, so `cache:clear` cannot drop it.
         'jwt' => [
             'url' => env('REDIS_URL'),
             'host' => env('REDIS_HOST', '127.0.0.1'),

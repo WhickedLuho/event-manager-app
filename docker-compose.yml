@@ -109,6 +109,8 @@ services:
     environment:
       VITE_HMR_CLIENT_PORT: ${APP_PORT:-8400}
       VITE_USE_POLLING: "true"
+      # Public Reverb key for the browser's WebSocket client (the secret stays in the backend).
+      VITE_REVERB_APP_KEY: ${REVERB_APP_KEY}
     volumes:
       - ./frontend:/app
       # The node_modules directory uses a named volume; a Windows bind mount would be very slow.

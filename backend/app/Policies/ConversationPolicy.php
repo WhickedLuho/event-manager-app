@@ -7,9 +7,9 @@ use App\Models\User;
 use Illuminate\Auth\Access\Response;
 
 /**
- * User endpoints: only the owner, others get 404 (D-45).
+ * User endpoints: only the owner, others get 404.
  * Agent endpoints (behind the agent middleware): every agent may read every
- * conversation, but only the assigned agent may write into it (06. 6.3).
+ * conversation, but only the assigned agent may write into it.
  */
 class ConversationPolicy
 {

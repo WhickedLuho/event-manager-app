@@ -1,9 +1,16 @@
 <script setup lang="ts">
+import { onUnmounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { isAgent, logout, session } from '@/features/auth/session'
+import ChatPanel from '@/features/helpdesk/components/ChatPanel.vue'
 import ApiStatus from '@/shared/components/ApiStatus.vue'
+import { disconnectEcho } from '@/shared/realtime/echo'
 
 const router = useRouter()
+const chatOpen = ref(false)
+
+// Leaving the signed-in layout (logout, expired session) also closes the WebSocket.
+onUnmounted(disconnectEcho)
 
 async function signOut() {
   await logout()
@@ -31,8 +38,10 @@ async function signOut() {
     </v-container>
   </v-main>
 
-  <!-- Helpdesk chat panel opens from here (step 6). -->
+  <ChatPanel v-model="chatOpen" />
+
   <v-btn
+    v-if="!chatOpen"
     icon="mdi-chat"
     color="primary"
     size="large"
@@ -40,6 +49,7 @@ async function signOut() {
     location="bottom end"
     class="ma-6"
     aria-label="Open helpdesk chat"
-    disabled
+    data-test="chat-button"
+    @click="chatOpen = true"
   />
 </template>

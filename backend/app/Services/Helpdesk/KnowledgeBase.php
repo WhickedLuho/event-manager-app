@@ -10,7 +10,7 @@ use InvalidArgumentException;
 
 /**
  * Help pages for the bot. The whole knowledge base goes into the prompt
- * (a few pages, no RAG), cached until the next kb:sync (06. 6.6).
+ * (a few pages, no RAG), cached until the next kb:sync.
  */
 class KnowledgeBase
 {

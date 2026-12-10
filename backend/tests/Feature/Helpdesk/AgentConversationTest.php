@@ -59,6 +59,20 @@ class AgentConversationTest extends TestCase
             ->assertJsonValidationErrors(['status']);
     }
 
+    public function test_agents_can_list_only_their_own_conversations(): void
+    {
+        $agent = User::factory()->agent()->create();
+        $mine = Conversation::factory()->create(['status' => ConversationStatus::WithAgent, 'agent_id' => $agent->id]);
+        Conversation::factory()->create(['status' => ConversationStatus::WithAgent, 'agent_id' => User::factory()->agent()->create()->id]);
+        Conversation::factory()->waitingForAgent()->create();
+
+        $this->getJson('/api/agent/conversations?mine=1', $this->authHeaders($agent))
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $mine->id)
+            ->assertJsonPath('data.0.agent.id', $agent->id);
+    }
+
     public function test_agents_see_a_conversation_with_its_messages(): void
     {
         $conversation = Conversation::factory()->waitingForAgent()->create();

@@ -8,7 +8,7 @@ use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Blocks business endpoints until a seeded user replaces the initial password (S-05).
+ * Blocks business endpoints until a seeded user replaces the initial password.
  * Enforced on the backend, so it cannot be bypassed with direct API calls.
  */
 class EnsurePasswordChanged

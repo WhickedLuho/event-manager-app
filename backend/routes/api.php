@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\Route;
 
 Route::get('/health', HealthController::class);
 
-// Public auth endpoints, each with its own rate limit (D-42).
+// Public auth endpoints, each with its own rate limit.
 Route::prefix('auth')->group(function () {
     Route::post('login', [AuthController::class, 'login'])->middleware('throttle:login');
     Route::post('refresh', [AuthController::class, 'refresh'])->middleware('throttle:refresh');
@@ -32,7 +32,7 @@ Route::middleware(['auth.api', 'throttle:api'])->group(function () {
         Route::apiResource('events', EventController::class)->except('update');
         Route::patch('events/{event}', [EventController::class, 'update'])->name('events.update');
 
-        // Helpdesk, own chat: every signed-in user, agents included (06. 6.2).
+        // Helpdesk, own chat: every signed-in user, agents included.
         Route::prefix('helpdesk')->controller(HelpdeskController::class)->group(function () {
             Route::get('conversation', 'current');
             Route::post('messages', 'storeMessage')->middleware('throttle:helpdesk');
@@ -41,7 +41,7 @@ Route::middleware(['auth.api', 'throttle:api'])->group(function () {
             Route::post('conversations/{conversation}/close', 'close');
         });
 
-        // Helpdesk, agent side: queue, history and the claimed chats (06. 6.3).
+        // Helpdesk, agent side: queue, history and the claimed chats.
         Route::prefix('agent/conversations')->middleware('agent')->controller(AgentConversationController::class)->group(function () {
             Route::get('/', 'index');
             Route::get('{conversation}', 'show');

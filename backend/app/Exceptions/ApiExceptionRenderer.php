@@ -10,7 +10,7 @@ use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Throwable;
 
 /**
- * Renders every API error as {message, code, errors?} (D-45).
+ * Renders every API error as {message, code, errors?}.
  *
  * Laravel converts ModelNotFound/Authorization exceptions to HTTP exceptions
  * before this runs, so HTTP errors are mapped by status code, not by class.
@@ -32,7 +32,7 @@ class ApiExceptionRenderer
             return $e->getResponse();
         }
 
-        // Redis (blacklist, rate limiter, cache) unavailable: fail closed (D-42).
+        // Redis (blacklist, rate limiter, cache) unavailable: fail closed.
         if ($e instanceof \RedisException || $e instanceof \RedisClusterException) {
             return $this->json(503, ...self::HTTP_ERRORS[503]);
         }

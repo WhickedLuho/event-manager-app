@@ -19,8 +19,8 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
- * Helpdesk conversation lifecycle: bot → waiting_for_agent → with_agent → closed (06. 6.1).
- * Status changes are conditional UPDATEs, so concurrent requests cannot both succeed (06. 6.2/5).
+ * Helpdesk conversation lifecycle: bot → waiting_for_agent → with_agent → closed.
+ * Status changes are conditional UPDATEs, so concurrent requests cannot both succeed.
  * Broadcasts and the bot job are dispatched only after the transaction commits.
  */
 class HelpdeskService
@@ -61,7 +61,7 @@ class HelpdeskService
             ->get();
     }
 
-    /** Stores the user's message in the open conversation, or in a new one after a close (06. 6.2/6). */
+    /** Stores the user's message in the open conversation, or in a new one after a close. */
     public function sendUserMessage(User $user, string $body): Message
     {
         $message = DB::transaction(function () use ($user, $body) {
@@ -149,14 +149,15 @@ class HelpdeskService
     }
 
     /**
-     * @param  array{status?: ?string}  $filters
+     * @param  array{status?: ?string, mine?: ?bool}  $filters
      * @return LengthAwarePaginator<int, Conversation>
      */
-    public function listForAgents(array $filters): LengthAwarePaginator
+    public function listForAgents(array $filters, User $agent): LengthAwarePaginator
     {
         return Conversation::query()
             ->with(['user:id,name', 'agent:id,name', 'latestMessage'])
             ->when($filters['status'] ?? null, fn ($query, string $status) => $query->where('status', $status))
+            ->when($filters['mine'] ?? false, fn ($query) => $query->where('agent_id', $agent->id))
             ->latest('id')
             ->paginate(20)
             ->withQueryString();

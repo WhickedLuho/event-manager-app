@@ -1,6 +1,6 @@
 import { isAxiosError } from 'axios'
 
-/** The backend error format: {message, code, errors?} (D-45). */
+/** The backend error format: {message, code, errors?}. */
 export interface ApiError {
   message: string
   code?: string

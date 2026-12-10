@@ -9,8 +9,8 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 
 /**
- * Writes security and audit entries synchronously (D-35), so a critical
- * entry cannot be lost in a queue. Secrets are stripped from metadata (D-30).
+ * Writes security and audit entries synchronously, so a critical
+ * entry cannot be lost in a queue. Secrets are stripped from metadata.
  */
 class AuditLogger
 {

@@ -20,7 +20,7 @@ class AgentConversationController extends Controller
 
     public function index(ListConversationsRequest $request): AnonymousResourceCollection
     {
-        return ConversationResource::collection($this->helpdesk->listForAgents($request->validated()));
+        return ConversationResource::collection($this->helpdesk->listForAgents($request->validated(), $request->user()));
     }
 
     public function show(Conversation $conversation): ConversationResource

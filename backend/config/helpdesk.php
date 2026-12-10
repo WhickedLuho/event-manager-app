@@ -6,7 +6,7 @@ return [
     'knowledge_path' => env('KNOWLEDGE_PATH', base_path('knowledge')),
 
     'ai' => [
-        // Only the knowledge base and the last few messages leave the system (06. 6.6).
+        // Only the knowledge base and the last few messages leave the system.
         // Empty: the default model of the provider in config/ai.php.
         'model' => env('AI_MODEL') ?: null,
         'history_limit' => 10,

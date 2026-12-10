@@ -9,7 +9,7 @@ use Illuminate\Http\JsonResponse;
 
 /**
  * Successful login/refresh/password change: access token in the body,
- * refresh token only in the HttpOnly cookie (D-42).
+ * refresh token only in the HttpOnly cookie.
  */
 class SessionResponse
 {

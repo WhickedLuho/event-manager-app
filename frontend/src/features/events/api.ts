@@ -14,7 +14,7 @@ export const eventsApi = {
     return (await http.get<{ data: EventItem }>(`/events/${id}`)).data.data
   },
 
-  /** Only the description can change (K-07). */
+  /** Only the description can change. */
   async updateDescription(id: number, description: string | null): Promise<EventItem> {
     return (await http.patch<{ data: EventItem }>(`/events/${id}`, { description })).data.data
   },

@@ -11,7 +11,7 @@ use Laravel\Ai\Promptable;
 
 /**
  * Laravel AI SDK agent of the helpdesk bot. It has no tools on purpose:
- * the model can only answer, it cannot change anything (06. 6.6).
+ * the model can only answer, it cannot change anything.
  */
 class HelpdeskAgent implements Agent, Conversational, HasStructuredOutput
 {
@@ -27,7 +27,7 @@ class HelpdeskAgent implements Agent, Conversational, HasStructuredOutput
 
     public function instructions(): string
     {
-        // User text arrives only as chat messages, never inside these instructions (prompt injection, 06. 6.6).
+        // User text arrives only as chat messages, never inside these instructions (prompt injection).
         return <<<PROMPT
         You are the helpdesk assistant of the Event Manager web application.
 

@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\Auth;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * JWT authentication for API routes (D-42):
+ * JWT authentication for API routes:
  * - valid, non-blacklisted access token,
  * - issued after the user's last password change (tokens_valid_after),
  * - fail closed (503) if the blacklist (Redis) cannot be checked.

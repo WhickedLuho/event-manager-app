@@ -47,7 +47,7 @@ async function submit() {
       </v-card>
       <v-card
         title="Two-factor authentication"
-        subtitle="Implemented in step 7"
+        subtitle="Coming soon"
         variant="outlined"
         class="mt-4"
       />

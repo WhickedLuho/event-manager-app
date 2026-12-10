@@ -7,7 +7,7 @@ use App\Services\Helpdesk\AssistantReply;
 
 /**
  * The helpdesk bot behind a small interface, so the AI provider stays swappable
- * and tests run with a fake (D-09, S-11). Implementations throw on any failure.
+ * and tests run with a fake. Implementations throw on any failure.
  */
 interface HelpdeskAssistant
 {

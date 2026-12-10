@@ -21,13 +21,13 @@ class AppServiceProvider extends ServiceProvider
         // Access tokens only from the Authorization header, never from query string or body (they would end up in logs).
         $this->app->extend('tymon.jwt.parser', fn (Parser $parser) => $parser->setChain([new AuthHeaders]));
 
-        // Tests bind a fake; the real provider is chosen in config/ai.php (D-09, S-11).
+        // Tests bind a fake; the real provider is chosen in config/ai.php.
         $this->app->bind(HelpdeskAssistant::class, AiHelpdeskAssistant::class);
     }
 
     public function boot(): void
     {
-        // Password rule for every password set by a user (D-42).
+        // Password rule for every password set by a user.
         Password::defaults(fn () => Password::min(12)->mixedCase()->numbers());
 
         // The reset link points to the SPA, which posts the token back to the API.
@@ -37,7 +37,7 @@ class AppServiceProvider extends ServiceProvider
         $this->configureRateLimiting();
     }
 
-    /** Rate limits per D-42 / Q-21. */
+    /** Rate limits. */
     private function configureRateLimiting(): void
     {
         $email = fn (Request $request) => strtolower((string) $request->input('email'));
@@ -55,7 +55,7 @@ class AppServiceProvider extends ServiceProvider
 
         RateLimiter::for('api', fn (Request $request) => Limit::perMinute(60)->by($request->user()?->id ?: $request->ip()));
 
-        // Chat messages per user; also caps the AI calls a single user can trigger (06. 6.6).
+        // Chat messages per user; also caps the AI calls a single user can trigger.
         RateLimiter::for('helpdesk', fn (Request $request) => Limit::perMinute(10)->by($request->user()?->id ?: $request->ip()));
     }
 }

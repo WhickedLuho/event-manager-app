@@ -84,7 +84,7 @@ return [
             'lock_connection' => env('REDIS_CACHE_LOCK_CONNECTION', 'default'),
         ],
 
-        // JWT blacklist store on its own Redis database (D-44); tests use the array driver.
+        // JWT blacklist store on its own Redis database; tests use the array driver.
         'jwt' => [
             'driver' => env('JWT_CACHE_DRIVER', 'redis'),
             'connection' => 'jwt',

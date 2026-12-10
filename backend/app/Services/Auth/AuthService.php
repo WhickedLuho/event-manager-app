@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 
 /**
- * Login, logout and password changes (D-42, section 2.7 of block 02).
+ * Login, logout and password changes.
  */
 class AuthService
 {

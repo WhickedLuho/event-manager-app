@@ -11,7 +11,7 @@ class StoreEventRequest extends FormRequest
     {
         return [
             'title' => ['required', 'string', 'max:255'],
-            // ISO 8601 with offset; past events are allowed (D-25).
+            // ISO 8601 with offset; past events are allowed.
             'occurrence' => ['required', 'date'],
             'description' => ['nullable', 'string', 'max:5000'],
         ];

@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\Log;
 use Throwable;
 
 /**
- * Answers the user's message with the helpdesk bot (06. 6.2). Any AI failure
+ * Answers the user's message with the helpdesk bot. Any AI failure
  * becomes a neutral system notice; error details go to the log, never to the chat.
  */
 class GenerateBotReply implements ShouldQueueAfterCommit

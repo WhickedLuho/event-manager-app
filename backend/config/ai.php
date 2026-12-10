@@ -2,7 +2,7 @@
 
 /*
  * Laravel AI SDK. Only text generation is used (helpdesk bot); the provider is
- * swappable from the environment, e.g. AI_PROVIDER=groq with GROQ_API_KEY (D-09).
+ * swappable from the environment, e.g. AI_PROVIDER=groq with GROQ_API_KEY.
  * AI_MODEL (config/helpdesk.php) overrides the provider's default model.
  * Keys not set here (default_for_images etc.) come from the package defaults.
  */

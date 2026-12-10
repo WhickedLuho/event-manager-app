@@ -6,7 +6,7 @@ use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Cookie;
 
 /**
- * The refresh token cookie: HttpOnly, Secure, SameSite=Strict, sent only to /api/auth (D-42).
+ * The refresh token cookie: HttpOnly, Secure, SameSite=Strict, sent only to /api/auth.
  * SPA and API share one origin, so SameSite=Strict also protects against CSRF.
  */
 class RefreshTokenCookie

@@ -16,7 +16,7 @@ use UnexpectedValueException;
 
 /**
  * Helpdesk bot via the Laravel AI SDK. Sends only the knowledge base and the
- * last few user/bot messages of the conversation, nothing else (06. 6.6).
+ * last few user/bot messages of the conversation, nothing else.
  */
 class AiHelpdeskAssistant implements HelpdeskAssistant
 {

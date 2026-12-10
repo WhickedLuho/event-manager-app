@@ -8,8 +8,8 @@ use Illuminate\Database\Seeder;
 use Illuminate\Support\Str;
 
 /**
- * Creates the predefined accounts (there is no public registration, D-17).
- * Safe to re-run: existing users are never modified (S-03).
+ * Creates the predefined accounts (there is no public registration).
+ * Safe to re-run: existing users are never modified.
  */
 class UserSeeder extends Seeder
 {

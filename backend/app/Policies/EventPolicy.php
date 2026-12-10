@@ -7,8 +7,8 @@ use App\Models\User;
 use Illuminate\Auth\Access\Response;
 
 /**
- * Users reach only their own events; nobody else's, agents included (D-25).
- * Foreign events answer 404, so their existence is not revealed (D-45).
+ * Users reach only their own events; nobody else's, agents included.
+ * Foreign events answer 404, so their existence is not revealed.
  */
 class EventPolicy
 {
