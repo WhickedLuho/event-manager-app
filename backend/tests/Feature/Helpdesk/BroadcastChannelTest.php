@@ -50,6 +50,16 @@ class BroadcastChannelTest extends TestCase
         $this->authorizeChannel('private-helpdesk.agents', User::factory()->create())->assertForbidden();
     }
 
+    public function test_only_the_user_may_join_their_own_user_channel(): void
+    {
+        $user = User::factory()->create();
+        $channel = "private-user.{$user->id}";
+
+        $this->authorizeChannel($channel, $user)->assertOk()->assertJsonStructure(['auth']);
+        $this->authorizeChannel($channel, User::factory()->create())->assertForbidden();
+        $this->authorizeChannel($channel, User::factory()->agent()->create())->assertForbidden();
+    }
+
     public function test_guests_cannot_authorize_channels(): void
     {
         $this->postJson('/api/broadcasting/auth', ['socket_id' => '1234.5678', 'channel_name' => 'private-helpdesk.agents'])

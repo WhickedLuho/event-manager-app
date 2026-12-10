@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { session } from '@/features/auth/session'
+import { startCall, voiceCall } from '@/features/call/voiceCall'
 import { agentApi } from '@/features/helpdesk/api'
 import MessageComposer from '@/features/helpdesk/components/MessageComposer.vue'
 import MessageList from '@/features/helpdesk/components/MessageList.vue'
@@ -172,6 +173,17 @@ async function send(body: string): Promise<void> {
           <template v-else-if="canReply">
             <MessageComposer :loading="sending" placeholder="Reply to the user…" @send="send" />
             <div class="d-flex mt-2">
+              <v-btn
+                color="success"
+                variant="tonal"
+                prepend-icon="mdi-phone"
+                :loading="voiceCall.busy"
+                :disabled="voiceCall.phase !== 'idle'"
+                data-test="call-customer"
+                @click="startCall(conversation.id)"
+              >
+                Call customer
+              </v-btn>
               <v-spacer />
               <v-btn variant="text" :disabled="acting" @click="closeConfirm = true">
                 Close conversation

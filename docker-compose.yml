@@ -45,6 +45,8 @@ services:
     volumes:
       - ./docker/nginx/certs:/certs
       - ./docker/nginx/generate-cert.sh:/usr/local/bin/generate-cert.sh:ro
+    environment:
+      CERT_EXTRA_SAN: ${CERT_EXTRA_SAN:-}
     entrypoint: ["sh", "/usr/local/bin/generate-cert.sh"]
     network_mode: none
     restart: "no"

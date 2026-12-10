@@ -5,6 +5,7 @@ use App\Http\Controllers\Auth\PasswordResetController;
 use App\Http\Controllers\EventController;
 use App\Http\Controllers\HealthController;
 use App\Http\Controllers\Helpdesk\AgentConversationController;
+use App\Http\Controllers\Helpdesk\CallController;
 use App\Http\Controllers\Helpdesk\HelpdeskController;
 use App\Http\Controllers\MfaController;
 use App\Http\Controllers\ProfileController;
@@ -47,6 +48,18 @@ Route::middleware(['auth.api', 'throttle:api'])->group(function () {
             Route::get('conversations/{conversation}/messages', 'messages');
             Route::post('conversations/{conversation}/handover', 'handover');
             Route::post('conversations/{conversation}/close', 'close');
+        });
+
+        // Voice call: the assigned agent calls the customer; audio is peer to peer, the API only relays the setup.
+        Route::prefix('helpdesk/conversations/{conversation}/call')->controller(CallController::class)->group(function () {
+            Route::middleware('throttle:call')->group(function () {
+                Route::get('/', 'show');
+                Route::post('/', 'start');
+                Route::post('accept', 'accept');
+                Route::post('decline', 'decline');
+                Route::post('end', 'end');
+            });
+            Route::post('signal', 'signal')->middleware('throttle:call-signal');
         });
 
         // Helpdesk, agent side: queue, history and the claimed chats.

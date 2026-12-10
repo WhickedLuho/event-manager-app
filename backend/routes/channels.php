@@ -13,3 +13,8 @@ Broadcast::channel('conversation.{conversation}', function (User $user, Conversa
 Broadcast::channel('helpdesk.agents', function (User $user) {
     return $user->isAgent();
 });
+
+// Personal channel: voice call state and WebRTC setup messages for this user only.
+Broadcast::channel('user.{id}', function (User $user, int $id) {
+    return $user->id === $id;
+});

@@ -1,7 +1,18 @@
 <script setup lang="ts">
-import { onUnmounted, ref } from 'vue'
+import { onMounted, onUnmounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { isAgent, logout, session } from '@/features/auth/session'
+import CallBar from '@/features/call/components/CallBar.vue'
+import IncomingCallDialog from '@/features/call/components/IncomingCallDialog.vue'
+import {
+  acceptCall,
+  declineCall,
+  hangUp,
+  listenForCalls,
+  peerName,
+  toggleMute,
+  voiceCall,
+} from '@/features/call/voiceCall'
 import ChatPanel from '@/features/helpdesk/components/ChatPanel.vue'
 import ApiStatus from '@/shared/components/ApiStatus.vue'
 import { disconnectEcho } from '@/shared/realtime/echo'
@@ -9,10 +20,21 @@ import { disconnectEcho } from '@/shared/realtime/echo'
 const router = useRouter()
 const chatOpen = ref(false)
 
-// Leaving the signed-in layout (logout, expired session) also closes the WebSocket.
-onUnmounted(disconnectEcho)
+// Calls can arrive on any page, so the layout listens for them and shows the call UI.
+let stopCalls: (() => void) | null = null
+onMounted(() => {
+  if (session.user) stopCalls = listenForCalls(session.user.id)
+})
+
+// Leaving the signed-in layout (logout, expired session) ends a call and closes the WebSocket.
+onUnmounted(() => {
+  stopCalls?.()
+  disconnectEcho()
+})
 
 async function signOut() {
+  // While the token is still valid, so the other party learns at once that the call ended.
+  await hangUp('left')
   await logout()
   await router.replace('/login')
 }
@@ -39,6 +61,31 @@ async function signOut() {
   </v-main>
 
   <ChatPanel v-model="chatOpen" />
+
+  <IncomingCallDialog
+    :open="voiceCall.phase === 'incoming'"
+    :caller-name="peerName"
+    :busy="voiceCall.busy"
+    @accept="acceptCall"
+    @decline="declineCall"
+  />
+  <CallBar
+    :phase="voiceCall.phase"
+    :peer-name="peerName"
+    :seconds="voiceCall.seconds"
+    :muted="voiceCall.muted"
+    @toggle-mute="toggleMute"
+    @hang-up="hangUp()"
+  />
+  <v-snackbar
+    :model-value="voiceCall.notice !== null"
+    :timeout="4000"
+    location="top"
+    data-test="call-notice"
+    @update:model-value="voiceCall.notice = null"
+  >
+    {{ voiceCall.notice }}
+  </v-snackbar>
 
   <v-btn
     v-if="!chatOpen"

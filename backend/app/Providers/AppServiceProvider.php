@@ -63,5 +63,9 @@ class AppServiceProvider extends ServiceProvider
 
         // Chat messages per user; also caps the AI calls a single user can trigger.
         RateLimiter::for('helpdesk', fn (Request $request) => Limit::perMinute(10)->by($request->user()?->id ?: $request->ip()));
+
+        // Voice call control, and its WebRTC setup messages (one call sends many ICE candidates).
+        RateLimiter::for('call', fn (Request $request) => Limit::perMinute(30)->by($request->user()?->id ?: $request->ip()));
+        RateLimiter::for('call-signal', fn (Request $request) => Limit::perMinute(300)->by($request->user()?->id ?: $request->ip()));
     }
 }

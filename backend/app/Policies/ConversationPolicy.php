@@ -32,4 +32,37 @@ class ConversationPolicy
             ? Response::allow()
             : Response::deny('Only the assigned agent can close this conversation.');
     }
+
+    // Voice calls: other agents get 403 (they may see every conversation), other users 404.
+
+    public function startCall(User $user, Conversation $conversation): Response
+    {
+        if (! $user->isAgent()) {
+            return $conversation->user_id === $user->id
+                ? Response::deny('Only the agent can start a call.')
+                : Response::denyAsNotFound();
+        }
+
+        return $conversation->agent_id === $user->id
+            ? Response::allow()
+            : Response::deny('Only the assigned agent can call the customer.');
+    }
+
+    public function answerCall(User $user, Conversation $conversation): Response
+    {
+        if ($conversation->user_id === $user->id) {
+            return Response::allow();
+        }
+
+        return $user->isAgent() ? Response::deny('Only the customer can answer the call.') : Response::denyAsNotFound();
+    }
+
+    public function joinCall(User $user, Conversation $conversation): Response
+    {
+        if ($conversation->user_id === $user->id || ($user->isAgent() && $conversation->agent_id === $user->id)) {
+            return Response::allow();
+        }
+
+        return $user->isAgent() ? Response::deny('Only the participants can use this call.') : Response::denyAsNotFound();
+    }
 }

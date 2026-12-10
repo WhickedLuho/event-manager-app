@@ -27,6 +27,11 @@ return Application::configure(basePath: dirname(__DIR__))
             'password.changed' => EnsurePasswordChanged::class,
             'agent' => EnsureAgent::class,
         ]);
+
+        // WebRTC setup messages are relayed unchanged: a trimmed SDP (no final CRLF) is rejected by browsers.
+        $isCallSignal = fn (Request $request) => $request->is('api/helpdesk/conversations/*/call/signal');
+        $middleware->trimStrings(except: [$isCallSignal]);
+        $middleware->convertEmptyStringsToNull(except: [$isCallSignal]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         // Expected API errors (e.g. PASSWORD_CHANGE_REQUIRED) are not application faults.

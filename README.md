@@ -14,7 +14,7 @@ I am building this interview project with a Laravel REST API and a separate Vue 
 | Authentication | JWT access/refresh tokens, Argon2id, TOTP MFA with recovery codes |
 | Environment | Docker Compose, Nginx, PHP-FPM, Mailpit |
 | Testing | PHPUnit, Vitest |
-| Helpdesk | Laravel Reverb, Laravel AI SDK (Gemini Flash), Markdown knowledge base |
+| Helpdesk | Laravel Reverb, Laravel AI SDK (Gemini Flash), Markdown knowledge base, WebRTC voice calls |
 
 ## Local setup
 
@@ -76,6 +76,23 @@ API health check: https://localhost:8400/api/health.
 Open Swagger UI at http://localhost:8460. It reads [docs/api/openapi.yaml](docs/api/openapi.yaml), mounted read-only into the container. Open https://localhost:8400 once and accept the certificate first, otherwise the browser blocks Swagger's API calls.
 
 Use `POST /api/auth/login` to obtain an `access_token`, then paste the token into **Authorize** for protected endpoints. Test the refresh-cookie flow through the app or Postman. The same OpenAPI file can be imported into Postman.
+
+## Voice calls
+
+An agent can call the customer of a claimed conversation from the Agent page (**Call customer**). The customer sees an incoming call dialog on any page and can accept or decline; during the call both sides have a call bar with a timer, mute and hang up. Closing the conversation, leaving the page or signing out ends the call.
+
+- The audio goes directly between the two browsers (WebRTC, encrypted with DTLS-SRTP). The API keeps only the call state in Redis and relays the connection setup through the private `user.{id}` WebSocket channel; calls are recorded in the audit log, the audio is not.
+- There are no STUN/TURN servers, so calls work on the same machine and on the local network, not across the internet. A production setup would add a TURN server (e.g. coturn).
+- Browsers allow the microphone only over HTTPS. To test with a phone on the same Wi-Fi, add the computer's LAN address to the certificate, then open `https://<LAN-IP>:8400` on the phone and accept the certificate warning:
+
+```sh
+# .env: CERT_EXTRA_SAN=IP:192.168.1.10
+rm docker/nginx/certs/*
+docker compose up -d
+docker compose restart nginx
+```
+
+The host firewall must allow inbound connections on the app port (8400).
 
 ## Tests
 

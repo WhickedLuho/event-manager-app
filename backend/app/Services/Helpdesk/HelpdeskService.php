@@ -33,7 +33,10 @@ class HelpdeskService
 
     private const MAX_BODY_LENGTH = 2000;
 
-    public function __construct(private readonly AuditLogger $audit) {}
+    public function __construct(
+        private readonly AuditLogger $audit,
+        private readonly CallService $calls,
+    ) {}
 
     public function openConversation(User $user): ?Conversation
     {
@@ -129,7 +132,7 @@ class HelpdeskService
     /** Owner or agent closes; closing twice is a no-op. */
     public function close(Conversation $conversation, User $user): Conversation
     {
-        DB::transaction(function () use ($conversation, $user) {
+        $closed = DB::transaction(function () use ($conversation, $user) {
             $changed = $this->transition(
                 $conversation,
                 [ConversationStatus::Bot, ConversationStatus::WaitingForAgent, ConversationStatus::WithAgent],
@@ -143,7 +146,13 @@ class HelpdeskService
                 ]);
                 event(new ConversationUpdated($conversation));
             }
+
+            return $changed;
         });
+
+        if ($closed) {
+            $this->calls->end($conversation, $user, 'conversation_closed');
+        }
 
         return $conversation->refresh();
     }

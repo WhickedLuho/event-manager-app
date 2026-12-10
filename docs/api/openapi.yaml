@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Event Manager API
-  version: 0.6.0
+  version: 0.7.0
   summary: REST API of the Event Manager interview project.
   description: |
     JSON REST API behind the Vue SPA. The SPA and the API share one origin through nginx
@@ -12,9 +12,9 @@ info:
     Every error uses the same body: `{message, code, errors?}`. Codes: `UNAUTHENTICATED` (401),
     `FORBIDDEN` / `PASSWORD_CHANGE_REQUIRED` (403), `NOT_FOUND` (404), `VALIDATION_FAILED` (422),
     `RATE_LIMITED` (429), `SERVICE_UNAVAILABLE` (503), `SERVER_ERROR` (500); any other 4xx is `HTTP_ERROR`. Helpdesk state conflicts use 409 with
-    `CONVERSATION_*` codes, MFA state conflicts 409 with `MFA_*` codes.
+    `CONVERSATION_*` codes, MFA state conflicts 409 with `MFA_*` codes, voice call conflicts 409 with `CALL_*` codes.
 
-    The spec grows endpoint group by endpoint group as implementation steps finish.
+    Realtime events (WebSocket, Laravel Reverb) are listed at `POST /api/broadcasting/auth`.
   license:
     name: MIT
     identifier: MIT
@@ -34,6 +34,10 @@ tags:
     description: The signed-in user's own helpdesk chat (AI assistant first, then a human agent).
   - name: Agent
     description: Helpdesk agent interface (role agent only; others get 403).
+  - name: Calls
+    description: Voice call between the assigned agent and the customer (WebRTC audio; the API keeps the state and relays the setup).
+  - name: Realtime
+    description: Private WebSocket channels and their events.
 paths:
   /api/health:
     get:
@@ -1091,6 +1095,214 @@ paths:
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
 
+  /api/helpdesk/conversations/{conversation}/call:
+    parameters:
+      - { name: conversation, in: path, required: true, schema: { type: integer, minimum: 1 } }
+    get:
+      tags: [Calls]
+      operationId: getCall
+      summary: Current call of the conversation
+      description: For the customer and the assigned agent; `data` is null when there is no ringing or active call.
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The call, or null.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/NullableCallEnvelope' }
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/CallForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+    post:
+      tags: [Calls]
+      operationId: startCall
+      summary: Call the customer (assigned agent only)
+      description: |
+        Only in a `with_agent` conversation, by its assigned agent. The customer gets a `call.updated`
+        event (status `ringing`) on their user channel. An unanswered call expires after 45 seconds;
+        the SPA gives up after 30 seconds with `end` reason `timeout`.
+      security:
+        - bearerAuth: []
+      responses:
+        '201':
+          description: Ringing call.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CallEnvelope' }
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/CallForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/CallConflict'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/helpdesk/conversations/{conversation}/call/accept:
+    parameters:
+      - { name: conversation, in: path, required: true, schema: { type: integer, minimum: 1 } }
+    post:
+      tags: [Calls]
+      operationId: acceptCall
+      summary: Accept the incoming call (customer only)
+      description: The call becomes `active`; the agent then sends the WebRTC offer through `call/signal`.
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Active call.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CallEnvelope' }
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/CallForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/CallConflict'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /api/helpdesk/conversations/{conversation}/call/decline:
+    parameters:
+      - { name: conversation, in: path, required: true, schema: { type: integer, minimum: 1 } }
+    post:
+      tags: [Calls]
+      operationId: declineCall
+      summary: Decline the incoming call (customer only)
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Declined call (the state is removed).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CallEnvelope' }
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/CallForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/CallConflict'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /api/helpdesk/conversations/{conversation}/call/end:
+    parameters:
+      - { name: conversation, in: path, required: true, schema: { type: integer, minimum: 1 } }
+    post:
+      tags: [Calls]
+      operationId: endCall
+      summary: Hang up (either party)
+      description: Idempotent; also answers 204 when there is no call. Closing the conversation ends its call too (reason `conversation_closed`).
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CallEndInput' }
+      responses:
+        '204':
+          description: Ended.
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/CallForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /api/helpdesk/conversations/{conversation}/call/signal:
+    parameters:
+      - { name: conversation, in: path, required: true, schema: { type: integer, minimum: 1 } }
+    post:
+      tags: [Calls]
+      operationId: sendCallSignal
+      summary: Relay a WebRTC setup message to the other party
+      description: |
+        Only during an active call. The payload (SDP offer/answer or ICE candidate) is passed on
+        unchanged as a `call.signal` event on the other party's user channel and is not stored.
+        The audio itself goes peer to peer (DTLS-SRTP), never through the server.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CallSignalInput' }
+            example: { type: offer, payload: { type: offer, sdp: "v=0\r\no=- 46117 2 IN IP4 127.0.0.1\r\n..." } }
+      responses:
+        '204':
+          description: Relayed.
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/CallForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/CallConflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /api/broadcasting/auth:
+    post:
+      tags: [Realtime]
+      operationId: authorizeChannel
+      summary: Authorise a private WebSocket channel
+      description: |
+        Called by Laravel Echo (pusher-js) when it subscribes to a private channel on Reverb
+        (`wss://localhost:8400/app/...`). Returns the Pusher-protocol signature.
+
+        | Channel | Who may join | Events |
+        |---|---|---|
+        | `private-conversation.{id}` | the owner and every agent | `message.created` `{message: ChatMessage}`, `conversation.updated` `{conversation: Conversation}` |
+        | `private-helpdesk.agents` | agents | `conversation.updated` `{conversation: Conversation}` |
+        | `private-user.{id}` | that user only | `call.updated` `{call: Call}`, `call.signal` (`CallSignalEvent`) |
+
+        After a reconnect the client loads missed messages with `GET .../messages?after_id=`.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [socket_id, channel_name]
+              properties:
+                socket_id: { type: string, example: '123456.7890123' }
+                channel_name: { type: string, example: private-user.1 }
+      responses:
+        '200':
+          description: Channel signature.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  auth: { type: string, example: 'app-key:5f2c...' }
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          description: Not allowed to join this channel.
+
+
 components:
   securitySchemes:
     bearerAuth:
@@ -1333,6 +1545,54 @@ components:
           items: { $ref: '#/components/schemas/Conversation' }
         links: { type: object }
         meta: { type: object }
+    Call:
+      type: object
+      required: [conversation_id, status, caller, callee, started_at]
+      properties:
+        conversation_id: { type: integer }
+        status: { type: string, enum: [ringing, active, declined, ended] }
+        caller: { $ref: '#/components/schemas/PersonRef', description: The assigned agent. }
+        callee: { $ref: '#/components/schemas/PersonRef', description: The customer. }
+        started_at: { type: string, format: date-time }
+        answered_at: { type: [string, 'null'], format: date-time }
+        ended_at: { type: [string, 'null'], format: date-time }
+        end_reason:
+          type: [string, 'null']
+          enum: [hangup, timeout, left, failed, conversation_closed, null]
+    CallEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/Call' }
+    NullableCallEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data:
+          oneOf:
+            - $ref: '#/components/schemas/Call'
+            - type: 'null'
+    CallEndInput:
+      type: object
+      properties:
+        reason: { type: string, enum: [hangup, timeout, left, failed], default: hangup }
+    CallSignalInput:
+      type: object
+      required: [type, payload]
+      properties:
+        type: { type: string, enum: [offer, answer, ice] }
+        payload:
+          type: object
+          description: RTCSessionDescriptionInit (offer/answer) or RTCIceCandidateInit (ice); at most 16 KB as JSON.
+    CallSignalEvent:
+      type: object
+      description: Payload of the `call.signal` WebSocket event.
+      properties:
+        conversation_id: { type: integer }
+        from_user_id: { type: integer }
+        type: { type: string, enum: [offer, answer, ice] }
+        payload: { type: object }
+
   examples:
     TokenResponse:
       value:
@@ -1367,6 +1627,23 @@ components:
             code: VALIDATION_FAILED
             errors:
               code: [The code is invalid.]
+    CallForbidden:
+      description: Not allowed for this call role (e.g. the customer starts a call, or another agent), or the initial password change is pending. Other users get 404.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { message: Only the assigned agent can call the customer., code: FORBIDDEN }
+    CallConflict:
+      description: The conversation or the call is not in the right state.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          examples:
+            notActive: { value: { message: The conversation is not active., code: CONVERSATION_NOT_ACTIVE } }
+            inProgress: { value: { message: A call is already in progress., code: CALL_IN_PROGRESS } }
+            notRinging: { value: { message: There is no incoming call., code: CALL_NOT_RINGING } }
+            callNotActive: { value: { message: There is no active call., code: CALL_NOT_ACTIVE } }
+
     Conflict:
       description: The conversation is not in the right state for this action.
       content:

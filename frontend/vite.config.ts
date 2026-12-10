@@ -24,6 +24,11 @@ export default defineConfig({
       },
     },
   },
+  // Vuetify components are auto-imported while files are transformed, so the dependency scan
+  // cannot see them; without this list Vite re-bundles and reloads the page on first use of a component.
+  optimizeDeps: {
+    include: ['vuetify', 'vuetify/components/*', 'vuetify/directives'],
+  },
   server: {
     host: '0.0.0.0',
     port: 5173,
