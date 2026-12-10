@@ -3,7 +3,7 @@ import App from './App.vue'
 import router from './router'
 import vuetify from './plugins/vuetify'
 import { configureAuth } from './shared/api/http'
-import { endSession, refreshSession, session } from './features/auth/session'
+import { endSession, onSignedOutElsewhere, refreshSession, session } from './features/auth/session'
 
 configureAuth({
   getAccessToken: () => session.accessToken,
@@ -14,6 +14,14 @@ configureAuth({
       void router.push('/login')
     }
   },
+})
+
+// Signed out in another tab: leave this one too (the layout also closes the WebSocket).
+onSignedOutElsewhere(() => {
+  endSession()
+  if (!router.currentRoute.value.meta.public) {
+    void router.replace('/login')
+  }
 })
 
 createApp(App).use(router).use(vuetify).mount('#app')

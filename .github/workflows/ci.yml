@@ -1,0 +1,68 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend (Pint, PHPUnit, audit)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          extensions: pdo_sqlite, intl, zip, bcmath, redis
+          coverage: none
+
+      - name: Install dependencies
+        run: composer install --no-interaction --no-progress --prefer-dist
+
+      - name: Code style (Pint)
+        run: vendor/bin/pint --test
+
+      # The tests use SQLite in memory and array cache/queue drivers: no MySQL or Redis needed.
+      - name: Tests
+        run: |
+          cp ../.env.example .env
+          php artisan key:generate
+          php artisan test
+
+      - name: Dependency audit
+        run: composer audit
+
+  frontend:
+    name: Frontend (lint, types, Vitest, build, audit)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - run: npm ci
+      - run: npm run lint
+      - run: npx prettier --check src/
+      - run: npm run type-check
+      - run: npm test
+      - run: npx vite build
+      - name: Dependency audit
+        run: npm audit --audit-level=high

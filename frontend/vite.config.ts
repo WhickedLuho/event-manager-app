@@ -10,6 +10,20 @@ export default defineConfig({
       '@': fileURLToPath(new URL('./src', import.meta.url)),
     },
   },
+  build: {
+    rolldownOptions: {
+      output: {
+        // Large libraries in their own chunks: smaller files, and they stay cached when app code changes.
+        codeSplitting: {
+          groups: [
+            { name: 'vuetify', test: /node_modules[\\/]vuetify/ },
+            { name: 'realtime', test: /node_modules[\\/](pusher-js|laravel-echo)/ },
+            { name: 'vendor', test: /node_modules/ },
+          ],
+        },
+      },
+    },
+  },
   server: {
     host: '0.0.0.0',
     port: 5173,

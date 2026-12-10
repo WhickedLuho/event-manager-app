@@ -55,7 +55,8 @@ Queued jobs (AI replies, password-reset emails, broadcasts) are processed by the
 
 | Service | Purpose | Default access |
 |---|---|---|
-| `nginx` | Entry point; routes API and frontend requests | http://localhost:8400 |
+| `nginx` | Entry point over HTTPS (self-signed certificate); security headers; routes API and frontend requests | https://localhost:8400 |
+| `certs` | One-shot: creates the self-signed TLS certificate on the first start, then exits | Not published |
 | `frontend` | Vue/Vite development server and automatic dependency installation | Not published |
 | `backend` | Laravel API running on PHP-FPM | Not published |
 | `mysql` | Database with InnoDB encryption and a separate keyring volume | Not published |
@@ -68,11 +69,11 @@ Queued jobs (AI replies, password-reset emails, broadcasts) are processed by the
 
 Ports can be changed in `.env`. Services without a public URL are accessed through the Compose network. Named volumes retain database/keyring data, Redis state and dependencies between container restarts.
 
-API health check: http://localhost:8400/api/health.
+API health check: https://localhost:8400/api/health.
 
 ## API documentation
 
-Open Swagger UI at http://localhost:8460. It reads [docs/api/openapi.yaml](docs/api/openapi.yaml), mounted read-only into the container.
+Open Swagger UI at http://localhost:8460. It reads [docs/api/openapi.yaml](docs/api/openapi.yaml), mounted read-only into the container. Open https://localhost:8400 once and accept the certificate first, otherwise the browser blocks Swagger's API calls.
 
 Use `POST /api/auth/login` to obtain an `access_token`, then paste the token into **Authorize** for protected endpoints. Test the refresh-cookie flow through the app or Postman. The same OpenAPI file can be imported into Postman.
 
@@ -84,3 +85,11 @@ docker compose exec frontend npm run test
 ```
 
 Further environment, backup and recovery details: [Docker guide](docker/README.md).
+
+## Security
+
+The app runs over HTTPS (self-signed certificate on https://localhost:8400; plain HTTP is redirected) with security headers set in nginx. [SECURITY.md](SECURITY.md) maps the controls to the OWASP Top 10:2025, with links to the code and the tests that verify them.
+
+## Continuous integration
+
+[GitHub Actions](.github/workflows/ci.yml) runs on every push and pull request: Pint, PHPUnit and `composer audit` for the backend; ESLint, Prettier, type-check, Vitest, the production build and `npm audit` for the frontend.

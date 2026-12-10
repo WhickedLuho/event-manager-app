@@ -1,6 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { authApi } from '../api'
-import { endSession, isAgent, refreshSession, session, startSession } from '../session'
+import {
+  endSession,
+  isAgent,
+  logout,
+  onSignedOutElsewhere,
+  refreshSession,
+  session,
+  startSession,
+} from '../session'
 import type { SessionPayload } from '../types'
 
 vi.mock('../api', () => ({ authApi: { refresh: vi.fn(), logout: vi.fn() } }))
@@ -50,5 +58,31 @@ describe('session', () => {
     vi.mocked(authApi.refresh).mockRejectedValue(new Error('Network Error'))
     await expect(refreshSession()).resolves.toBe(false)
     expect(session.user).not.toBeNull()
+  })
+})
+
+describe('sign-out across tabs', () => {
+  // Another tab of the same browser: a second channel with the same name.
+  const otherTab = new BroadcastChannel('event-manager-auth')
+
+  it('tells the other tabs when this tab signs out', async () => {
+    vi.mocked(authApi.logout).mockResolvedValue()
+    const received = new Promise((resolve) =>
+      otherTab.addEventListener('message', resolve, { once: true }),
+    )
+    startSession(payload())
+
+    await logout()
+
+    expect(session.accessToken).toBeNull()
+    expect(((await received) as MessageEvent).data).toBe('signed-out')
+  })
+
+  it('runs the handler when another tab signs out', async () => {
+    const handler = vi.fn()
+    onSignedOutElsewhere(handler)
+
+    otherTab.postMessage('signed-out')
+    await vi.waitFor(() => expect(handler).toHaveBeenCalledOnce())
   })
 })

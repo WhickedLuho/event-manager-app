@@ -5,7 +5,7 @@ info:
   summary: REST API of the Event Manager interview project.
   description: |
     JSON REST API behind the Vue SPA. The SPA and the API share one origin through nginx
-    (http://localhost:8400), so the refresh cookie can be `SameSite=Strict`.
+    (https://localhost:8400), so the refresh cookie can be `SameSite=Strict`.
     Swagger UI (http://localhost:8460) can call the bearer endpoints, but it cannot send the
     refresh cookie: use the app or Postman for `/api/auth/refresh`.
 
@@ -19,7 +19,7 @@ info:
     name: MIT
     identifier: MIT
 servers:
-  - url: http://localhost:8400
+  - url: https://localhost:8400
     description: Local Docker stack (nginx, same origin as the SPA)
 tags:
   - name: System

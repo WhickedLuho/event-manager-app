@@ -22,3 +22,6 @@ docker/data/
 !.vscode/extensions.json
 .DS_Store
 Thumbs.db
+
+# Local self-signed TLS certificate (created by the certs service)
+docker/nginx/certs/

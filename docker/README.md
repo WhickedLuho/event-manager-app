@@ -2,7 +2,8 @@
 
 | Service | Purpose | Access |
 |---|---|---|
-| nginx | Reverse proxy: `/api` → Laravel, `/app/` → Reverb, everything else → Vue | http://localhost:8400 (`APP_PORT`) |
+| nginx | HTTPS reverse proxy with security headers: `/api` → Laravel, `/app/` → Reverb, everything else → Vue | https://localhost:8400 (`APP_PORT`) |
+| certs | One-shot: creates the self-signed certificate in `docker/nginx/certs/` (delete the files to renew) | – |
 | frontend | Vue 3 + Vite dev server (HMR) | through nginx only |
 | backend | PHP 8.5-FPM, Laravel | internal only |
 | worker | Queue worker: AI replies, e-mails, broadcasts | internal only |
@@ -27,14 +28,14 @@ docker compose exec backend php artisan migrate --seed
 docker compose exec backend php artisan kb:sync
 ```
 
-The `frontend` container runs `npm ci` on startup, so the first start takes a minute or two (`docker compose logs -f frontend`). The app then opens at http://localhost:8400; the "API: ok" chip in the header shows that the frontend–nginx–backend chain works.
+The `frontend` container runs `npm ci` on startup, so the first start takes a minute or two (`docker compose logs -f frontend`). The app then opens at https://localhost:8400 (accept the self-signed certificate warning once); the "API: ok" chip in the header shows that the frontend–nginx–backend chain works.
 
 There is a single `.env` file at the repository root, used by both Compose and Laravel (it is mounted into the containers as `/var/www/html/.env`). Laravel's database settings reference the MySQL values, so every secret appears only once. Docker creates an empty `backend/.env` file as the mount target; it is harmless and git-ignored – do not edit it. The first `composer install` creates `composer.lock`.
 
 ## Checks
 
 ```powershell
-curl.exe http://localhost:8400/api/health
+curl.exe -k https://localhost:8400/api/health
 docker compose exec backend php artisan test
 docker compose exec frontend npm run test
 ```

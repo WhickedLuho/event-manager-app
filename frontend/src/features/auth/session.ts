@@ -28,6 +28,25 @@ export function endSession(): void {
   state.user = null
 }
 
+// Tabs share the refresh cookie, but each keeps its own access token in memory: when one tab
+// signs out, it tells the others, so they end their session at once instead of at token expiry.
+const SIGNED_OUT = 'signed-out'
+const authChannel =
+  typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('event-manager-auth') : null
+
+/** Runs when another tab of this browser signs out or loses its session. */
+export function onSignedOutElsewhere(handler: () => void): void {
+  authChannel?.addEventListener('message', (event: MessageEvent) => {
+    if (event.data === SIGNED_OUT) handler()
+  })
+}
+
+/** Ends the session here and in every other tab. */
+function endSessionEverywhere(): void {
+  endSession()
+  authChannel?.postMessage(SIGNED_OUT)
+}
+
 let refreshing: Promise<boolean> | null = null
 
 /**
@@ -43,7 +62,7 @@ export function refreshSession(): Promise<boolean> {
     } catch (error) {
       // Only a rejected refresh token ends the session; a network or server error does not.
       if (isAxiosError(error) && error.response?.status === 401) {
-        endSession()
+        endSessionEverywhere()
       }
       return false
     }
@@ -75,6 +94,6 @@ export async function logout(): Promise<void> {
   } catch {
     // The local session ends anyway; the refresh token expires on its own.
   } finally {
-    endSession()
+    endSessionEverywhere()
   }
 }
