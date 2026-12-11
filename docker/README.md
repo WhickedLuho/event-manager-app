@@ -17,16 +17,20 @@
 ## First start (PowerShell, from the repository root)
 
 ```powershell
-Copy-Item .env.example .env
+Copy-Item .env.example .env   # then set the passwords and keys, see the main README
 docker compose build
 docker compose up -d
 docker compose exec backend composer install
 docker compose exec backend php artisan key:generate
-docker compose exec backend php artisan jwt:secret
+docker compose exec backend php artisan jwt:secret --force
 docker compose exec backend php artisan config:clear
+docker compose restart worker reverb
+docker compose exec -T mysql sh -c 'MYSQL_PWD=$MYSQL_ROOT_PASSWORD mysqldump -uroot --single-transaction --routines --databases $MYSQL_DATABASE > /backups/backup-$(date +%Y%m%d-%H%M%S).sql'
 docker compose exec backend php artisan migrate --seed
 docker compose exec backend php artisan kb:sync
 ```
+
+`worker` and `reverb` restart in a loop until `composer install` has created the `vendor` directory, so they are restarted afterwards. `jwt:secret --force` skips the question about replacing the empty `JWT_SECRET` copied from `.env.example`.
 
 The `frontend` container runs `npm ci` on startup, so the first start takes a minute or two (`docker compose logs -f frontend`). The app then opens at https://localhost:8400 (accept the self-signed certificate warning once); the "API: ok" chip in the header shows that the frontend–nginx–backend chain works.
 
@@ -74,7 +78,7 @@ TDE encrypts the files on disk; an authenticated client (Adminer, Laravel) reads
 
 ## API documentation
 
-The specification is `docs/api/openapi.yaml` (OpenAPI 3.1); it grows endpoint group by endpoint group.
+The specification is `docs/api/openapi.yaml` (OpenAPI 3.1).
 
 - Swagger UI: http://localhost:8460 (reload the browser after editing the file).
 - Postman: Import → `docs/api/openapi.yaml`.
